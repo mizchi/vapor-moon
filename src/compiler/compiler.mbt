@@ -4,39 +4,68 @@
 ///|
 pub fn compile(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> CompileOutput raise CompilerError {
   let doc = @sfc.parse_sfc(source, filename~)
   let template = @template.parse_template(doc.template)
+  compile_from_parts(doc, template, filename)
+}
+
+///|
+/// Assemble CompileOutput from pre-parsed SFC document and template nodes.
+/// Use this when you already have parsed results (e.g. from incremental queries).
+pub fn compile_from_parts(
+  doc : SfcDocument,
+  template : Array[TemplateNode],
+  filename : String,
+) -> CompileOutput raise CompilerError {
   reject_legacy_emit_calls(doc, template, filename)
+  let resolved_template_refs = resolve_template_refs(
+    doc.template_refs,
+    template,
+  )
+  let resolved_doc = resolve_template_ref_doc(doc, resolved_template_refs)
+  let bound_template = bind_template_ref_nodes(template, resolved_template_refs)
   let component_name = @codegen.pascal_case(@codegen.base_name(filename))
-  let scoped = doc.has_scoped_style()
-  let scope_id = if scoped {
-    Some("vm-" + @codegen.hash_string(filename))
-  } else {
-    None
-  }
-  let css_output = @codegen.emit_css(doc.styles, scope_id)
+  let scope_id = compute_scope_id(resolved_doc, filename)
+  let css_output = @codegen.emit_css(resolved_doc.styles, scope_id)
   {
     filename,
     component_name,
-    extension: doc.extension,
+    extension: resolved_doc.extension,
     client_code: @codegen.emit_client_module(
-      doc, template, component_name, scope_id,
+      resolved_doc, bound_template, component_name, scope_id,
     ),
     server_code: @codegen.emit_server_module(
-      doc, template, component_name, scope_id,
+      resolved_doc, bound_template, component_name, scope_id,
     ),
     css_output,
     scope_id,
-    island_components: @codegen.collect_island_components(template),
-    generics: doc.generics,
-    props_binding: doc.props_binding,
-    props: doc.props,
-    emits_binding: doc.emits_binding,
-    emits: doc.emits,
-    slots_binding: doc.slots_binding,
-    slots: doc.slots,
+    island_components: @codegen.collect_island_components(bound_template),
+    generics: resolved_doc.generics,
+    props_binding: resolved_doc.props_binding,
+    props: resolved_doc.props,
+    emits_binding: resolved_doc.emits_binding,
+    emits: resolved_doc.emits,
+    slots_binding: resolved_doc.slots_binding,
+    slots: resolved_doc.slots,
+  }
+}
+
+///|
+priv struct ResolvedTemplateRef {
+  binding_name : String?
+  arg_source : String
+  ref_name : String?
+  type_name : String
+}
+
+///|
+pub fn compute_scope_id(doc : SfcDocument, filename : String) -> String? {
+  if doc.has_scoped_style() {
+    Some("vm-" + @codegen.hash_string(filename))
+  } else {
+    None
   }
 }
 
@@ -130,7 +159,300 @@ fn validate_template_node(
         validate_template_node(child, binding, filename)
       }
     }
+    Conditional(branches) =>
+      for branch in branches {
+        match branch.condition {
+          Some(expr) => validate_template_expr(expr, binding, filename)
+          None => ()
+        }
+        validate_template_node(Element(branch.element), binding, filename)
+      }
+    Match(node) =>
+      for branch in node.branches {
+        validate_template_node(Element(branch.element), binding, filename)
+      }
   }
+}
+
+///|
+fn resolve_template_refs(
+  template_refs : Array[ScriptSetupTemplateRef],
+  nodes : Array[TemplateNode],
+) -> Array[ResolvedTemplateRef] {
+  let static_ref_types = collect_static_template_ref_types(nodes)
+  let resolved : Array[ResolvedTemplateRef] = []
+  for template_ref in template_refs {
+    let type_name = match template_ref.ref_name {
+      Some(name) =>
+        find_static_template_ref_type(static_ref_types, name).unwrap_or(
+          "@js_dom.Element",
+        )
+      None => "@js_dom.Element"
+    }
+    resolved.push({
+      binding_name: template_ref.binding_name,
+      arg_source: template_ref.arg_source,
+      ref_name: template_ref.ref_name,
+      type_name,
+    })
+  }
+  resolved
+}
+
+///|
+fn collect_static_template_ref_types(
+  nodes : Array[TemplateNode],
+) -> Array[(String, String)] {
+  let refs : Array[(String, String)] = []
+  for node in nodes {
+    collect_static_template_ref_types_into(node, refs)
+  }
+  refs
+}
+
+///|
+fn collect_static_template_ref_types_into(
+  node : TemplateNode,
+  refs : Array[(String, String)],
+) -> Unit {
+  match node {
+    Text(_) | Interpolation(_) => ()
+    Element(element) => {
+      match element.ref_static_name {
+        Some(name) =>
+          register_static_template_ref_type(
+            refs,
+            name,
+            infer_template_ref_type(element),
+          )
+        None => ()
+      }
+      for child in element.children {
+        collect_static_template_ref_types_into(child, refs)
+      }
+    }
+    Conditional(branches) =>
+      for branch in branches {
+        collect_static_template_ref_types_into(Element(branch.element), refs)
+      }
+    Match(node) =>
+      for branch in node.branches {
+        collect_static_template_ref_types_into(Element(branch.element), refs)
+      }
+  }
+}
+
+///|
+fn register_static_template_ref_type(
+  refs : Array[(String, String)],
+  name : String,
+  next_type : String,
+) -> Unit {
+  for i in 0..<refs.length() {
+    if refs[i].0 == name {
+      refs[i] = (name, merge_template_ref_type(refs[i].1, next_type))
+      return
+    }
+  }
+  refs.push((name, next_type))
+}
+
+///|
+fn infer_template_ref_type(element : TemplateElement) -> String {
+  if element.is_component {
+    return "@js_dom.HTMLElement"
+  }
+  infer_native_template_ref_type(element.tag)
+}
+
+///|
+fn infer_native_template_ref_type(tag : String) -> String {
+  match tag {
+    "a" => "@js_dom.HTMLAnchorElement"
+    "body" => "@js_dom.HTMLBodyElement"
+    "button" => "@js_dom.HTMLButtonElement"
+    "canvas" => "@js_dom.HTMLCanvasElement"
+    "div" => "@js_dom.HTMLDivElement"
+    "form" => "@js_dom.HTMLFormElement"
+    "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => "@js_dom.HTMLHeadingElement"
+    "head" => "@js_dom.HTMLHeadElement"
+    "html" => "@js_dom.HTMLHtmlElement"
+    "iframe" => "@js_dom.HTMLIFrameElement"
+    "img" => "@js_dom.HTMLImageElement"
+    "input" => "@js_dom.HTMLInputElement"
+    "label" => "@js_dom.HTMLLabelElement"
+    "li" => "@js_dom.HTMLLIElement"
+    "ol" => "@js_dom.HTMLOListElement"
+    "option" => "@js_dom.HTMLOptionElement"
+    "p" => "@js_dom.HTMLParagraphElement"
+    "select" => "@js_dom.HTMLSelectElement"
+    "span" => "@js_dom.HTMLSpanElement"
+    "textarea" => "@js_dom.HTMLTextAreaElement"
+    "ul" => "@js_dom.HTMLUListElement"
+    _ => "@js_dom.HTMLElement"
+  }
+}
+
+///|
+fn merge_template_ref_type(current : String, next_ : String) -> String {
+  if current == next_ {
+    return current
+  }
+  if current == "@js_dom.Element" || next_ == "@js_dom.Element" {
+    return "@js_dom.Element"
+  }
+  "@js_dom.HTMLElement"
+}
+
+///|
+fn find_static_template_ref_type(
+  refs : Array[(String, String)],
+  name : String,
+) -> String? {
+  for ref_ in refs {
+    if ref_.0 == name {
+      return Some(ref_.1)
+    }
+  }
+  None
+}
+
+///|
+fn resolve_template_ref_doc(
+  doc : SfcDocument,
+  resolved_refs : Array[ResolvedTemplateRef],
+) -> SfcDocument {
+  if resolved_refs.is_empty() {
+    return doc
+  }
+  let transformed = match doc.script_setup_transformed {
+    Some(script_setup) =>
+      Some(specialize_template_ref_calls(script_setup, resolved_refs))
+    None => None
+  }
+  let imports = append_unique_import(
+    doc.script_setup_import_entries,
+    "\"mizchi/js/browser/dom\" @js_dom,",
+  )
+  {
+    ..doc,
+    script_setup_transformed: transformed,
+    script_setup_import_entries: imports,
+  }
+}
+
+///|
+fn specialize_template_ref_calls(
+  script_setup : String,
+  resolved_refs : Array[ResolvedTemplateRef],
+) -> String {
+  let mut current = script_setup
+  for ref_ in resolved_refs {
+    match ref_.binding_name {
+      Some(binding_name) =>
+        current = current.replace_all(
+          old="let " +
+            binding_name +
+            " = @hlp.use_template_ref(" +
+            ref_.arg_source +
+            ")",
+          new="let " +
+            binding_name +
+            " : @hlp.TemplateRef[" +
+            ref_.type_name +
+            "] = @hlp.use_template_ref(" +
+            ref_.arg_source +
+            ")",
+        )
+      None => ()
+    }
+  }
+  current
+}
+
+///|
+fn append_unique_import(
+  entries : Array[String],
+  entry : String,
+) -> Array[String] {
+  let merged = entries.copy()
+  for current in merged {
+    if current == entry {
+      return merged
+    }
+  }
+  merged.push(entry)
+  merged
+}
+
+///|
+fn bind_template_ref_nodes(
+  nodes : Array[TemplateNode],
+  resolved_refs : Array[ResolvedTemplateRef],
+) -> Array[TemplateNode] {
+  let bound : Array[TemplateNode] = []
+  for node in nodes {
+    bound.push(bind_template_ref_node(node, resolved_refs))
+  }
+  bound
+}
+
+///|
+fn bind_template_ref_node(
+  node : TemplateNode,
+  resolved_refs : Array[ResolvedTemplateRef],
+) -> TemplateNode {
+  match node {
+    Text(_) | Interpolation(_) => node
+    Element(element) =>
+      Element(bind_template_ref_element(element, resolved_refs))
+    Conditional(branches) => {
+      let next_branches = []
+      for branch in branches {
+        next_branches.push({
+          ..branch,
+          element: bind_template_ref_element(branch.element, resolved_refs),
+        })
+      }
+      Conditional(next_branches)
+    }
+    Match(node) => {
+      let next_branches = []
+      for branch in node.branches {
+        next_branches.push({
+          ..branch,
+          element: bind_template_ref_element(branch.element, resolved_refs),
+        })
+      }
+      Match({ expr: node.expr, branches: next_branches, })
+    }
+  }
+}
+
+///|
+fn bind_template_ref_element(
+  element : TemplateElement,
+  resolved_refs : Array[ResolvedTemplateRef],
+) -> TemplateElement {
+  let children = bind_template_ref_nodes(element.children, resolved_refs)
+  let ref_binding_name = match element.ref_static_name {
+    Some(name) => find_template_ref_binding_name(resolved_refs, name)
+    None => None
+  }
+  { ..element, children, ref_binding_name, }
+}
+
+///|
+fn find_template_ref_binding_name(
+  resolved_refs : Array[ResolvedTemplateRef],
+  name : String,
+) -> String? {
+  for ref_ in resolved_refs {
+    if ref_.binding_name is Some(binding_name) && ref_.ref_name == Some(name) {
+      return Some(binding_name)
+    }
+  }
+  None
 }
 
 ///|
@@ -173,7 +495,7 @@ fn script_setup_contains_legacy_emit_call(
   filename : String,
 ) -> Bool {
   let (impls, reports) = @mbt_parser.parse_string(source, name=filename)
-  if not(reports.is_empty()) {
+  if !reports.is_empty() {
     return false
   }
   for impl_ in impls {
@@ -194,7 +516,7 @@ fn parse_template_expr_ast(
     wrapped,
     name=filename + "#template-expr",
   )
-  if not(reports.is_empty()) {
+  if !reports.is_empty() {
     raise CompilerError::InvalidTemplate(
       invalid_template_expression_message(expr, filename, reports[0].msg),
     )
@@ -265,7 +587,7 @@ fn is_field_getter_call_model_target(
   func : @mbt_syntax.Expr,
   args : @list.List[@mbt_syntax.Argument],
 ) -> Bool {
-  if not(argument_list_is_empty_model_target(args)) {
+  if !argument_list_is_empty_model_target(args) {
     return false
   }
   let func = unwrap_group_expr_local(func)
@@ -300,13 +622,7 @@ fn impl_contains_legacy_emit_call(
       decl_body_contains_legacy_emit_call(decl_body, binding)
     TopImpl(body~, ..) => decl_body_contains_legacy_emit_call(body, binding)
     TopView(body~, ..) => expr_contains_legacy_emit_call(body, binding)
-    TopTypeDef(_)
-    | TopFuncAlias(..)
-    | TopTrait(_)
-    | TopBatchTypeAlias(..)
-    | TopBatchTraitAlias(..)
-    | TopImplRelation(..)
-    | _ => false
+    TopTypeDef(_) | TopTrait(_) | TopImplRelation(..) | _ => false
   }
 }
 
@@ -316,7 +632,7 @@ fn decl_body_contains_legacy_emit_call(
   binding : String,
 ) -> Bool {
   match body {
-    DeclBody(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
+    DeclBody(expr~) => expr_contains_legacy_emit_call(expr, binding)
     DeclStubs(_) | DeclNone => false
   }
 }
@@ -332,10 +648,11 @@ fn expr_contains_legacy_emit_call(
       is_legacy_emit_callee(func, binding) ||
       expr_contains_legacy_emit_call(func, binding) ||
       argument_list_contains_legacy_emit_call(args, binding)
-    Infix(lhs~, rhs~, ..) =>
+    Infix(lhs~, rhs~, ..) | Implies(lhs~, rhs~, ..) =>
       expr_contains_legacy_emit_call(lhs, binding) ||
       expr_contains_legacy_emit_call(rhs, binding)
-    Unary(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
+    Unary(expr~, ..) | ProofAssert(expr~, ..) | ProofLet(expr~, ..) =>
+      expr_contains_legacy_emit_call(expr, binding)
     Array(exprs~, ..) | Tuple(exprs~, ..) =>
       expr_list_contains_legacy_emit_call(exprs, binding)
     Continue(args~, ..) => expr_list_contains_legacy_emit_call(args, binding)
@@ -360,7 +677,8 @@ fn expr_contains_legacy_emit_call(
       false
     MultilineString(elems~, ..) =>
       multiline_string_elems_contain_legacy_emit_call(elems, binding)
-    Interp(elems~, ..) => interp_elems_contain_legacy_emit_call(elems, binding)
+    Interp(elems~, ..) | BytesInterp(elems~, ..) =>
+      interp_elems_contain_legacy_emit_call(elems, binding)
     Constraint(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
     As(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
     Assign(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
@@ -380,9 +698,9 @@ fn expr_contains_legacy_emit_call(
       expr_contains_legacy_emit_call(cond, binding) ||
       expr_option_contains_legacy_emit_call(otherwise, binding) ||
       expr_contains_legacy_emit_call(body, binding)
-    Is(expr~, ..) | IsLexMatch(expr~, ..) =>
+    Is(expr~, ..) | RegexMatch(expr~, ..) =>
       expr_contains_legacy_emit_call(expr, binding)
-    Defer(expr~, body~, ..) =>
+    Defer(expr~, body~, ..) | ErrDefer(expr~, body~, ..) =>
       expr_contains_legacy_emit_call(expr, binding) ||
       expr_contains_legacy_emit_call(body, binding)
     Let(expr~, body~, ..) =>
@@ -391,14 +709,11 @@ fn expr_contains_legacy_emit_call(
     LetMut(expr~, body~, ..) =>
       expr_contains_legacy_emit_call(expr, binding) ||
       expr_contains_legacy_emit_call(body, binding)
-    Pipe(lhs~, rhs~, ..) =>
+    Pipe(lhs~, rhs~, ..) | RevPipe(lhs~, rhs~, ..) =>
       expr_contains_legacy_emit_call(lhs, binding) ||
       expr_contains_legacy_emit_call(rhs, binding)
     LetFn(func~, body~, ..) =>
       func_contains_legacy_emit_call(func, binding) ||
-      expr_contains_legacy_emit_call(body, binding)
-    LetRec(bindings~, body~, ..) =>
-      function_binding_list_contains_legacy_emit_call(bindings, binding) ||
       expr_contains_legacy_emit_call(body, binding)
     LetAnd(bindings~, body~, ..) =>
       typed_function_binding_list_contains_legacy_emit_call(bindings, binding) ||
@@ -421,15 +736,12 @@ fn expr_contains_legacy_emit_call(
     Match(expr~, cases~, ..) =>
       expr_contains_legacy_emit_call(expr, binding) ||
       case_list_contains_legacy_emit_call(cases, binding)
-    LexMatch(expr~, cases~, ..) =>
+    LexScan(expr~, cases~, ..) =>
       expr_contains_legacy_emit_call(expr, binding) ||
       lex_case_list_contains_legacy_emit_call(cases, binding)
     Return(return_value~, ..) =>
       expr_option_contains_legacy_emit_call(return_value, binding)
     Break(arg~, ..) => expr_option_contains_legacy_emit_call(arg, binding)
-    Loop(arg~, body~, ..) =>
-      expr_contains_legacy_emit_call(arg, binding) ||
-      case_list_contains_legacy_emit_call(body, binding)
     For(
       binders~,
       condition~,
@@ -445,10 +757,41 @@ fn expr_contains_legacy_emit_call(
       expr_contains_legacy_emit_call(body, binding) ||
       expr_option_contains_legacy_emit_call(for_else, binding) ||
       where_clause_contains_legacy_emit_call(where_clause, binding)
-    ForEach(expr~, body~, else_block~, ..) =>
+    ForEach(
+      expr~,
+      init~,
+      continue_block~,
+      body~,
+      else_block~,
+      where_clause~,
+      ..
+    ) =>
       expr_contains_legacy_emit_call(expr, binding) ||
+      binder_expr_pairs_contain_legacy_emit_call(init, binding) ||
+      binder_expr_pairs_contain_legacy_emit_call(continue_block, binding) ||
       expr_contains_legacy_emit_call(body, binding) ||
-      expr_option_contains_legacy_emit_call(else_block, binding)
+      expr_option_contains_legacy_emit_call(else_block, binding) ||
+      where_clause_contains_legacy_emit_call(where_clause, binding)
+    ListComprehension(kind~, guard_~, body~, ..) => {
+      let source_contains = match kind {
+        Foreach(expr~, init~, continue_block~, ..) =>
+          expr_contains_legacy_emit_call(expr, binding) ||
+          binder_expr_pairs_contain_legacy_emit_call(init, binding) ||
+          binder_expr_pairs_contain_legacy_emit_call(continue_block, binding)
+        For(binders~, condition~, continue_block~, ..) =>
+          binder_expr_pairs_contain_legacy_emit_call(binders, binding) ||
+          expr_option_contains_legacy_emit_call(condition, binding) ||
+          binder_expr_pairs_contain_legacy_emit_call(continue_block, binding)
+      }
+      source_contains ||
+      expr_option_contains_legacy_emit_call(guard_, binding) ||
+      expr_contains_legacy_emit_call(body, binding)
+    }
+    TemplateWriting(expr~, template~, ..) =>
+      expr_contains_legacy_emit_call(expr, binding) ||
+      expr_contains_legacy_emit_call(template, binding)
+    Quantifier(body~, ..) | LabelledBlock(body~, ..) =>
+      expr_contains_legacy_emit_call(body, binding)
     Try(body~, catch_~, try_else~, ..) =>
       expr_contains_legacy_emit_call(body, binding) ||
       case_list_contains_legacy_emit_call(catch_, binding) ||
@@ -606,7 +949,7 @@ fn case_list_option_contains_legacy_emit_call(
 
 ///|
 fn lex_case_list_contains_legacy_emit_call(
-  cases : @list.List[@mbt_syntax.LexCase],
+  cases : @list.List[@mbt_syntax.LexScanCase],
   binding : String,
 ) -> Bool {
   for case_ in cases {
@@ -624,19 +967,6 @@ fn binder_expr_pairs_contain_legacy_emit_call(
 ) -> Bool {
   for entry in bindings {
     if expr_contains_legacy_emit_call(entry.1, binding) {
-      return true
-    }
-  }
-  false
-}
-
-///|
-fn function_binding_list_contains_legacy_emit_call(
-  bindings : @list.List[(@mbt_syntax.Binder, @mbt_syntax.Func)],
-  binding : String,
-) -> Bool {
-  for entry in bindings {
-    if func_contains_legacy_emit_call(entry.1, binding) {
       return true
     }
   }

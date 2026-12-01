@@ -1,4 +1,5 @@
 ///|
+/// Decoded JSON-RPC request used by the LSP server dispatcher.
 pub struct RequestMessage {
   id : @js.Any?
   method_name : String
@@ -6,7 +7,8 @@ pub struct RequestMessage {
 }
 
 ///|
-pub fn decode_request(body : String) -> Result[RequestMessage, (Int, String)] {
+/// Decode one JSON-RPC request body into the internal request representation.
+pub fn decode_request(body : String) -> Result[RequestMessage, (Int32, String)] {
   match parse_json(body) {
     Ok(value) => decode_request_value(value)
     Err(message) =>
@@ -15,11 +17,13 @@ pub fn decode_request(body : String) -> Result[RequestMessage, (Int, String)] {
 }
 
 ///|
+/// Return the request id or JSON null when the request is a notification.
 pub fn request_id(request : RequestMessage) -> @js.Any {
   request.id.unwrap_or(json_null())
 }
 
 ///|
+/// Extract `textDocument.uri` from request params.
 pub fn request_document_uri(params : @js.Any?) -> String? {
   match params_object(params) {
     Some(value) =>
@@ -32,6 +36,7 @@ pub fn request_document_uri(params : @js.Any?) -> String? {
 }
 
 ///|
+/// Extract `textDocument.text` from request params when present.
 pub fn request_document_text(params : @js.Any?) -> String? {
   match params_object(params) {
     Some(value) =>
@@ -44,6 +49,7 @@ pub fn request_document_text(params : @js.Any?) -> String? {
 }
 
 ///|
+/// Extract the newest text value from `contentChanges`.
 pub fn request_change_text(params : @js.Any?) -> String? {
   match params_object(params) {
     Some(params) =>
@@ -65,7 +71,8 @@ pub fn request_change_text(params : @js.Any?) -> String? {
 }
 
 ///|
-pub fn request_document_position(params : @js.Any?) -> (String, Int, Int)? {
+/// Extract `(uri, line, character)` from params used by hover/definition/completion.
+pub fn request_document_position(params : @js.Any?) -> (String, Int32, Int32)? {
   match params_object(params) {
     Some(params) =>
       match
@@ -78,7 +85,11 @@ pub fn request_document_position(params : @js.Any?) -> (String, Int, Int)? {
               int_prop(position, "character"),
             ) {
             (Some(uri), Some(line), Some(character)) =>
-              Some((uri, line, character))
+              if line >= 0 && character >= 0 {
+                Some((uri, line, character))
+              } else {
+                None
+              }
             _ => None
           }
         _ => None
@@ -88,9 +99,24 @@ pub fn request_document_position(params : @js.Any?) -> (String, Int, Int)? {
 }
 
 ///|
+/// Extract `context.includeDeclaration` from a references request.
+pub fn request_include_declaration(params : @js.Any?) -> Bool {
+  match params_object(params) {
+    Some(params) =>
+      match object_prop(params, "context") {
+        Some(context) =>
+          bool_prop(context, "includeDeclaration").unwrap_or(true)
+        None => true
+      }
+    None => true
+  }
+}
+
+///|
+/// Validate the JSON-RPC envelope and build a `RequestMessage`.
 fn decode_request_value(
   value : @js.Any,
-) -> Result[RequestMessage, (Int, String)] {
+) -> Result[RequestMessage, (Int32, String)] {
   guard @js.is_object(value) else {
     return Err((-32600, "JSON-RPC payload must be an object"))
   }
@@ -109,6 +135,7 @@ fn decode_request_value(
 }
 
 ///|
+/// Treat missing or non-object params as absent.
 fn params_object(params : @js.Any?) -> @js.Any? {
   match params {
     Some(value) => object_value(value)

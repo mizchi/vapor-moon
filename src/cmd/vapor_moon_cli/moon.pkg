@@ -1,0 +1,14 @@
+import {
+  "ubugeeei/vapor_moon/src/compiler",
+  "ubugeeei/vapor_moon/src/compiler/common" @compiler_common,
+  "ubugeeei/vapor_moon/src/compiler/incremental",
+  "ubugeeei/vapor_moon/src/tooling",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+  "moonbitlang/x/path",
+  "moonbitlang/x/sys",
+}
+
+supported_targets = "native"

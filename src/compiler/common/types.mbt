@@ -2,79 +2,90 @@
 /// Shared compiler and template AST types.
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) struct SourceSpan {
-  start : Int
-  end : Int
-} derive(Eq, Show)
-
-///|
-pub fn new_source_span(start : Int, end_ : Int) -> SourceSpan {
-  { start, end: end_ }
+  start : Int32
+  end : Int32
 }
 
 ///|
-pub(all) enum BlockKind {
-  Template
-  Script
-  ScriptSetup
-  Style
-} derive(Eq, Show)
+pub fn new_source_span(start : Int32, end_ : Int32) -> SourceSpan {
+  { start, end: end_, }
+}
 
 ///|
+#derive(Eq, Show)
+pub(all) enum BlockKind {
+  Template
+  ScriptSetup
+  ScriptExtern
+  Style
+}
+
+///|
+#derive(Eq, Show)
 pub(all) struct BlockAttr {
   name : String
   value : String?
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show)
 pub(all) struct SfcBlock {
   kind : BlockKind
   attrs : Array[BlockAttr]
   content : String
   span : SourceSpan
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show)
 pub(all) struct StyleBlock {
   attrs : Array[BlockAttr]
   content : String
   scoped : Bool
   span : SourceSpan
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) struct MacroField {
   name : String
   signature : String?
   type_identifiers : Array[String]
   type_shape : MacroFieldTypeShape
   is_optional : Bool
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) enum MacroFieldTypeShape {
   UnitLike
   SingleValue
-  TupleValues(Int)
-} derive(Eq, Show)
+  TupleValues(Int32)
+}
 
 ///|
+#derive(Eq, Show)
 pub(all) struct PropDefault {
   name : String
   expr : String
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) struct GenericParam {
   name : String
   declaration : String
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show)
 pub(all) struct ScriptSetupInfo {
   source : String
   transformed : String
   import_entries : Array[String]
+  template_refs : Array[ScriptSetupTemplateRef]
   props_declaration : String?
   props_binding : String?
   props : Array[MacroField]
@@ -83,17 +94,31 @@ pub(all) struct ScriptSetupInfo {
   emits : Array[MacroField]
   slots_binding : String?
   slots : Array[MacroField]
-} derive(Eq, Show)
+  expose_binding : String?
+  expose : Array[MacroField]
+}
 
 ///|
+#derive(Eq, Show)
+pub(all) struct ScriptExternInfo {
+  source : String
+  transformed : String
+  import_entries : Array[String]
+}
+
+///|
+#derive(Eq, Show)
 pub(all) struct SfcDocument {
   filename : String
   extension : String
   template : String
   script : String?
+  script_transformed : String?
+  script_import_entries : Array[String]
   script_setup : String?
   script_setup_transformed : String?
   script_setup_import_entries : Array[String]
+  template_refs : Array[ScriptSetupTemplateRef]
   generics : Array[GenericParam]
   props_declaration : String?
   props_binding : String?
@@ -103,40 +128,56 @@ pub(all) struct SfcDocument {
   emits : Array[MacroField]
   slots_binding : String?
   slots : Array[MacroField]
+  expose_binding : String?
+  expose : Array[MacroField]
   styles : Array[StyleBlock]
   blocks : Array[SfcBlock]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) struct TemplateModel {
   argument : String?
   expression : String
   modifiers : Array[String]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show)
+pub(all) struct ScriptSetupTemplateRef {
+  binding_name : String?
+  arg_source : String
+  ref_name : String?
+}
+
+///|
+#derive(Eq, Show, Debug)
 pub(all) enum TemplateAttrKind {
   Static
   Dynamic
   Event
   Boolean
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) struct TemplateAttr {
   kind : TemplateAttrKind
   name : String
   value : String
-} derive(Eq, Show)
+  modifiers : Array[String]
+}
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) struct ForBinding {
   value : String
   index : String?
   source : String
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) enum IslandMode {
   None
   Load
@@ -145,11 +186,13 @@ pub(all) enum IslandMode {
   Media(String)
   Only
   ServerDefer
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) struct TemplateElement {
   tag : String
+  component_name_expr : String?
   attrs : Array[TemplateAttr]
   children : Array[TemplateNode]
   is_component : Bool
@@ -162,17 +205,51 @@ pub(all) struct TemplateElement {
   model : TemplateModel?
   key_expr : String?
   ref_name : String?
+  ref_static_name : String?
+  ref_binding_name : String?
   once : Bool
-} derive(Eq, Show)
+  else_if_expr : String?
+  is_else : Bool
+  match_expr : String?
+  case_pattern : String?
+  is_case_default : Bool
+  slot_name : String?
+}
 
 ///|
+#derive(Eq, Show, Debug)
+pub(all) struct ConditionalBranch {
+  condition : String?
+  element : TemplateElement
+}
+
+///|
+#derive(Eq, Show, Debug)
+pub(all) struct MatchBranch {
+  pattern : String
+  is_default : Bool
+  element : TemplateElement
+}
+
+///|
+#derive(Eq, Show, Debug)
+pub(all) struct MatchNode {
+  expr : String
+  branches : Array[MatchBranch]
+}
+
+///|
+#derive(Eq, Show, Debug)
 pub(all) enum TemplateNode {
   Element(TemplateElement)
   Text(String)
   Interpolation(String)
-} derive(Eq, Show)
+  Conditional(Array[ConditionalBranch])
+  Match(MatchNode)
+}
 
 ///|
+#derive(Eq, Show, Debug)
 pub(all) struct CompileOutput {
   filename : String
   component_name : String
@@ -189,7 +266,7 @@ pub(all) struct CompileOutput {
   emits : Array[MacroField]
   slots_binding : String?
   slots : Array[MacroField]
-} derive(Eq, Show)
+}
 
 ///|
 pub fn CompileOutput::snapshot(self : CompileOutput) -> String {
@@ -199,7 +276,7 @@ pub fn CompileOutput::snapshot(self : CompileOutput) -> String {
   sb.write_string("\n=== server ===\n")
   sb.write_string(self.server_code.trim().to_string())
   sb.write_string("\n=== css ===\n")
-  if self.css_output.trim().length() == 0 {
+  if self.css_output.trim().is_empty() {
     sb.write_string("<empty>")
   } else {
     sb.write_string(self.css_output.trim().to_string())
@@ -245,12 +322,17 @@ pub fn CompileOutput::snapshot(self : CompileOutput) -> String {
 }
 
 ///|
+#derive(Eq, Show)
 pub(all) suberror CompilerError {
   InvalidSfc(String)
   InvalidTemplate(String)
   InvalidDirective(String)
   InvalidScriptSetup(String)
-} derive(Eq, Show)
+  InvalidScriptExtern(String)
+}
+
+///|
+pub extend CompilerError with Show::{to_string}
 
 ///|
 pub fn SfcDocument::has_scoped_style(self : SfcDocument) -> Bool {

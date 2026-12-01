@@ -1,11 +1,14 @@
 ///|
+/// Parse `v-model` variants into a normalized binding descriptor.
+/// The builder keeps the original expression string and only separates the
+/// optional argument and modifier segments here.
 fn parse_model_attr(
   attr : ParsedTemplateAttr,
 ) -> TemplateModel? raise CompilerError {
-  if not(attr.name.has_prefix("v-model")) {
+  if !attr.name.has_prefix("v-model") {
     return None
   }
-  if not(attr.has_value) || attr.value.trim().length() == 0 {
+  if !attr.has_value || attr.value.trim().is_empty() {
     raise CompilerError::InvalidDirective(
       "`\{attr.name}` requires an expression",
     )
@@ -66,10 +69,43 @@ fn parse_model_attr(
       )
     }
   }
-  Some({ argument, expression: attr.value, modifiers })
+  Some({ argument, expression: attr.value, modifiers, })
 }
 
 ///|
+/// Parse `@click.stop` / `v-on:click.stop` into an event name plus modifiers.
+fn parse_event_attr(
+  directive : String,
+  raw_name : String,
+) -> (String, Array[String]) raise CompilerError {
+  let segments = directive
+    .split(".")
+    .map(fn(part) { part.to_string() })
+    .collect()
+  if segments.length() == 0 {
+    raise CompilerError::InvalidDirective("invalid event syntax: `\{raw_name}`")
+  }
+  if segments[0].length() == 0 {
+    if segments.length() == 1 {
+      return ("", [])
+    }
+    raise CompilerError::InvalidDirective("invalid event syntax: `\{raw_name}`")
+  }
+  let modifiers : Array[String] = []
+  for index in 1..<segments.length() {
+    let modifier = segments[index]
+    if modifier.length() == 0 {
+      raise CompilerError::InvalidDirective(
+        "invalid event syntax: `\{raw_name}`",
+      )
+    }
+    modifiers.push(modifier)
+  }
+  (segments[0], modifiers)
+}
+
+///|
+/// Quote a raw attribute value as a MoonBit string literal for generated code.
 fn quote_template_literal(source : String) -> String {
   let sb = StringBuilder::new()
   sb.write_char('"')

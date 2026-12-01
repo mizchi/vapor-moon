@@ -15,16 +15,18 @@ fn validate_generic_usage(
   props : Array[MacroField],
   emits : Array[MacroField],
   slots : Array[MacroField],
+  expose : Array[MacroField],
   filename : String,
 ) -> Unit raise CompilerError {
   for generic_ in generics {
     if generic_used_in_fields(generic_.name, props) ||
       generic_used_in_fields(generic_.name, emits) ||
-      generic_used_in_fields(generic_.name, slots) {
+      generic_used_in_fields(generic_.name, slots) ||
+      generic_used_in_fields(generic_.name, expose) {
       continue
     }
     raise CompilerError::InvalidSfc(
-      "`generic` parameter \{generic_.name} must appear in defineProps/defineEmits/defineSlot signatures in \{filename}",
+      "`generic` parameter \{generic_.name} must appear in defineProps/defineEmits/defineSlots/defineExpose signatures in \{filename}",
     )
   }
 }
@@ -57,12 +59,12 @@ fn parse_generic_params(
   source : String,
   filename : String,
 ) -> Array[GenericParam] raise CompilerError {
-  let trimmed = source.trim().to_string()
-  if trimmed.length() == 0 {
+  if source.trim().is_empty() {
     raise CompilerError::InvalidSfc(
       "`generic` must not be empty in \{filename}",
     )
   }
+  let trimmed = source.trim().to_string()
   validate_generic_syntax(trimmed, filename)
   let result : Array[GenericParam] = []
   for part in split_generic_parts(trimmed) {
@@ -78,7 +80,7 @@ fn parse_generic_params(
         "duplicate `generic` parameter \{name} in \{filename}",
       )
     }
-    result.push({ name, declaration })
+    result.push({ name, declaration, })
   }
   result
 }
@@ -185,7 +187,7 @@ fn split_generic_parts(source : String) -> Array[String] {
 }
 
 ///|
-fn find_top_level_char(source : String, target : Char) -> Int? {
+fn find_top_level_char(source : String, target : Char) -> Int32? {
   let chars = source.to_array()
   let mut cursor = 0
   let mut paren_depth = 0
@@ -213,10 +215,10 @@ fn find_top_level_char(source : String, target : Char) -> Int? {
 ///|
 fn update_generic_depths(
   current : Char,
-  paren_depth : Int,
-  bracket_depth : Int,
-  brace_depth : Int,
-) -> (Int, Int, Int) {
+  paren_depth : Int32,
+  bracket_depth : Int32,
+  brace_depth : Int32,
+) -> (Int32, Int32, Int32) {
   match current {
     '(' => (paren_depth + 1, bracket_depth, brace_depth)
     ')' => (dec_depth(paren_depth), bracket_depth, brace_depth)
@@ -229,7 +231,7 @@ fn update_generic_depths(
 }
 
 ///|
-fn dec_depth(value : Int) -> Int {
+fn dec_depth(value : Int32) -> Int32 {
   if value > 0 {
     value - 1
   } else {
@@ -252,31 +254,26 @@ fn is_identifier_literal(source : String) -> Bool {
   if source.length() == 0 {
     return false
   }
-  let chars = source.to_array()
-  let first = chars[0]
-  if not(
-      (first >= 'a' && first <= 'z') ||
-      (first >= 'A' && first <= 'Z') ||
-      first == '_' ||
-      first == '$',
-    ) {
+  let first = source[0].to_int()
+  if !((first >= 'a'.to_int() && first <= 'z'.to_int()) ||
+    (first >= 'A'.to_int() && first <= 'Z'.to_int()) ||
+    first == '_'.to_int() ||
+    first == '$'.to_int()) {
     return false
   }
-  let mut cursor = 1
-  while cursor < chars.length() {
-    if not(is_identifier_char(chars[cursor])) {
+  for i in 1..<source.length() {
+    if !is_identifier_charcode(source[i].to_int()) {
       return false
     }
-    cursor += 1
   }
   true
 }
 
 ///|
-fn is_identifier_char(c : Char) -> Bool {
-  (c >= 'a' && c <= 'z') ||
-  (c >= 'A' && c <= 'Z') ||
-  (c >= '0' && c <= '9') ||
-  c == '_' ||
-  c == '$'
+fn is_identifier_charcode(c : Int32) -> Bool {
+  (c >= 'a'.to_int() && c <= 'z'.to_int()) ||
+  (c >= 'A'.to_int() && c <= 'Z'.to_int()) ||
+  (c >= '0'.to_int() && c <= '9'.to_int()) ||
+  c == '_'.to_int() ||
+  c == '$'.to_int()
 }

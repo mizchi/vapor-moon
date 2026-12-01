@@ -7,6 +7,8 @@ The launcher currently shells out to `moon run --target js src/cmd/vapor_moon_ls
 - `moon` on `PATH`
 - a JS runtime such as `node`, `bun`, or `deno` on `PATH`
 
+Run `bash scripts/smoke_lsp.sh` from the repository root to verify the launcher can answer an LSP `initialize` request.
+
 ## VS Code
 
 - Extension source lives in [`editors/vscode`](./vscode)
@@ -14,13 +16,14 @@ The launcher currently shells out to `moon run --target js src/cmd/vapor_moon_ls
 - Open that folder in VS Code and run the extension in an Extension Development Host
 - By default the client prefers the repo-local `bin/vapor-moon-lsp` launcher and falls back to `vapor-moon-lsp` from `PATH`
 - Override the server with `vaporMoon.languageServer.command`, `vaporMoon.languageServer.args`, and `vaporMoon.languageServer.cwd`
+- Template interpolations and directive expression values use embedded MoonBit syntax highlighting
 
 ## Zed
 
 - Extension source lives in [`editors/zed`](./zed)
 - Install it as a dev extension from the local path
 - The extension checks `VAPOR_MOON_LSP`, then a repo-local `bin/vapor-moon-lsp`, then `vapor-moon-lsp` from `PATH`
-- `.mbtv` is registered as the `Vapor Moon` language and uses the Vue tree-sitter grammar with MoonBit injections for `script setup` and template expressions
+- `.mbtv` is registered as the `Vapor Moon` language and uses the Vue tree-sitter grammar with MoonBit injections for `script` / `script extern` blocks and template expressions
 
 ## Neovim
 

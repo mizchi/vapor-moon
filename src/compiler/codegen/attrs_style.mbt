@@ -51,14 +51,13 @@ fn render_style_attr(
   client : Bool,
 ) -> String? {
   let style_attrs = find_style_attrs(element.attrs)
-  if not(style_attrs.is_empty()) {
+  if !style_attrs.is_empty() {
     let (base_expr, base_dynamic) = render_merged_attr_expr(
       style_attrs, static_mode, true,
     )
-    let dynamic = base_dynamic ||
-      (element.show_expr is Some(_) && not(static_mode))
+    let dynamic = base_dynamic || (element.show_expr is Some(_) && !static_mode)
     let final_expr = match element.show_expr {
-      Some(expr) => "@vm.show_style(" + expr + ", " + base_expr + ")"
+      Some(expr) => "@hlp.show_style(" + expr + ", " + base_expr + ")"
       None => base_expr
     }
     Some(render_style_value(final_expr, dynamic, client))
@@ -67,8 +66,8 @@ fn render_style_attr(
       Some(expr) =>
         Some(
           render_style_value(
-            "@vm.show_style(" + expr + ", \"\")",
-            not(static_mode),
+            "@hlp.show_style(" + expr + ", \"\")",
+            !static_mode,
             client,
           ),
         )
@@ -97,9 +96,9 @@ fn render_merged_attr_expr(
   }
   (
     if style_mode {
-      "@vm.merge_styles([" + parts.join(", ") + "])"
+      "@hlp.merge_styles([" + parts.join(", ") + "])"
     } else {
-      "@vm.merge_class_names([" + parts.join(", ") + "])"
+      "@hlp.merge_class_names([" + parts.join(", ") + "])"
     },
     dynamic,
   )
@@ -113,7 +112,7 @@ fn render_attr_expr(
 ) -> (String, Bool) {
   match attr.kind {
     Static => (quote(attr.value), false)
-    Dynamic => (attr.value + ".to_string()", not(static_mode))
+    Dynamic => (attr.value + ".to_string()", !static_mode)
     Boolean => (if style_mode { "\"\"" } else { "\"\"" }, false)
     Event => ("\"\"", false)
   }
@@ -123,9 +122,9 @@ fn render_attr_expr(
 fn render_class_value(expr : String, dynamic : Bool, client : Bool) -> String {
   if client {
     if dynamic {
-      "(\"class\", @vm_dom.attr_dynamic(fn() { " + expr + " }))"
+      "(\"class\", @dom.dynAttr(fn() { " + expr + " }))"
     } else {
-      "(\"class\", @vm_dom.attr_static(" + expr + "))"
+      "(\"class\", @dom.attr(" + expr + "))"
     }
   } else if dynamic {
     "(\"class\", @luna_core.attr_dynamic(fn() { " + expr + " }))"
@@ -138,9 +137,9 @@ fn render_class_value(expr : String, dynamic : Bool, client : Bool) -> String {
 fn render_style_value(expr : String, dynamic : Bool, client : Bool) -> String {
   if client {
     if dynamic {
-      "(\"style\", @vm_dom.attr_dynamic_style(fn() { " + expr + " }))"
+      "(\"style\", @dom.dynStyle(fn() { " + expr + " }))"
     } else {
-      "(\"style\", @vm_dom.attr_style(" + expr + "))"
+      "(\"style\", @dom.style(" + expr + "))"
     }
   } else if dynamic {
     "(\"style\", @luna_core.attr_dynamic(fn() { " + expr + " }))"

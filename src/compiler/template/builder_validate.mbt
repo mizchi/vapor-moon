@@ -1,10 +1,24 @@
 ///|
+/// Final structural checks once an element's children are known.
+///
+/// SECURITY: this is the placement guard for the `v-unsafe-html` escape
+/// hatch. The directive bypasses HTML escaping at the runtime, so the
+/// compiler intentionally narrows the set of elements where it is legal:
+///
+/// - void elements (e.g. `<br>`, `<img>`) — innerHTML has no meaning;
+/// - elements that already declare children — silently swapping them with
+///   raw HTML would surprise the author.
+///
+/// Component tags get a dedicated rejection in `validate_directive_modifiers`
+/// below. Together these checks keep the trust boundary explicit — escape is
+/// always opt-in through `v-unsafe-html`, never an accident. See README
+/// "Security Model" and SECURITY.md.
 fn validate_finalized_element(
   element : TemplateElement,
   children : Array[TemplateNode],
 ) -> Unit raise CompilerError {
   if is_void_html_tag(element.tag) {
-    if not(children.is_empty()) {
+    if !children.is_empty() {
       raise CompilerError::InvalidTemplate(
         "void element <\{element.tag}> cannot have children",
       )
@@ -13,11 +27,11 @@ fn validate_finalized_element(
   match element.html_expr {
     Some(_) if is_void_html_tag(element.tag) =>
       raise CompilerError::InvalidDirective(
-        "v-html is not supported on void elements: <\{element.tag}>",
+        "v-unsafe-html is not supported on void elements: <\{element.tag}>",
       )
-    Some(_) if not(children.is_empty()) =>
+    Some(_) if !children.is_empty() =>
       raise CompilerError::InvalidDirective(
-        "v-html cannot be combined with child nodes on <\{element.tag}>",
+        "v-unsafe-html cannot be combined with child nodes on <\{element.tag}>",
       )
     _ => ()
   }
@@ -43,7 +57,7 @@ fn expect_attr_value(
   attr : ParsedTemplateAttr,
   tag : String,
 ) -> String raise CompilerError {
-  if attr.has_value && attr.value.trim().length() > 0 {
+  if attr.has_value && !attr.value.trim().is_empty() {
     return attr.value
   }
   raise CompilerError::InvalidDirective(
@@ -68,7 +82,7 @@ fn validate_element_tag_form(
   tag : String,
   self_closing : Bool,
 ) -> Unit raise CompilerError {
-  if is_void_html_tag(tag) && not(self_closing) {
+  if is_void_html_tag(tag) && !self_closing {
     raise CompilerError::InvalidTemplate(
       "void element <\{tag}> must be self closing",
     )
@@ -83,7 +97,7 @@ fn validate_normalized_attr(
 ) -> Unit raise CompilerError {
   match attr.kind {
     Event => {
-      if attr.name.trim().length() == 0 {
+      if attr.name.trim().is_empty() {
         raise CompilerError::InvalidDirective(
           "event directive requires an event name on <\{tag}>",
         )
@@ -93,19 +107,15 @@ fn validate_normalized_attr(
           "dynamic event arguments are not supported on <\{tag}>: `\{raw_attr.name}`",
         )
       }
-      if has_directive_modifier(attr.name) {
-        raise CompilerError::InvalidDirective(
-          "event modifiers are not supported on <\{tag}>: `\{raw_attr.name}`",
-        )
-      }
-      if not(raw_attr.has_value) || raw_attr.value.trim().length() == 0 {
+      validate_event_modifiers(attr, tag)
+      if !raw_attr.has_value || raw_attr.value.trim().is_empty() {
         raise CompilerError::InvalidDirective(
           "`\{raw_attr.name}` requires an expression",
         )
       }
     }
     Dynamic => {
-      if attr.name.trim().length() == 0 {
+      if attr.name.trim().is_empty() {
         raise CompilerError::InvalidDirective(
           "binding directive requires an attribute name on <\{tag}>",
         )
@@ -139,7 +149,7 @@ fn validate_normalized_attr_conflict(
         )
       }
     _ =>
-      if not(is_mergeable_attr_name(attr.name)) &&
+      if !is_mergeable_attr_name(attr.name) &&
         has_non_event_attr(attrs, attr.name) {
         raise CompilerError::InvalidDirective(
           "duplicate attribute `\{attr.name}` on <\{tag}>",
@@ -208,12 +218,20 @@ fn validate_native_model_binding(
     }
     match find_static_attr_value(attrs, "type") {
       Some("radio") =>
-        raise CompilerError::InvalidDirective(
-          "v-model on <input type=\"radio\"> is not supported yet",
-        )
+        if has_model_modifier_name(model, "trim") {
+          raise CompilerError::InvalidDirective(
+            "unsupported v-model modifier `.trim` on <input type=\"radio\">",
+          )
+        }
       Some("file") =>
+        // File inputs intentionally do not support v-model. The DOM
+        // `value` property of a file input is read-only for security
+        // reasons, so two-way binding cannot round-trip through it.
+        // Use a `@change` listener that reads `event.target.files`
+        // (typically into a `signal[FileList?]`) and a `ref` for any
+        // programmatic reset. See README "v-model".
         raise CompilerError::InvalidDirective(
-          "v-model on <input type=\"file\"> is not supported yet",
+          "v-model is not supported on <input type=\"file\">; bind `@change` and read `event.target.files` instead",
         )
       Some("checkbox") =>
         if has_model_modifier_name(model, "trim") {
@@ -225,16 +243,39 @@ fn validate_native_model_binding(
     }
   }
   if tag == "select" {
-    if has_attr(attrs, "multiple") {
-      raise CompilerError::InvalidDirective(
-        "v-model on <select multiple> is not supported yet",
-      )
-    }
+    let multiple = has_attr(attrs, "multiple")
     if has_model_modifier_name(model, "trim") {
       raise CompilerError::InvalidDirective(
         "unsupported v-model modifier `.trim` on <select>",
       )
     }
+    if multiple && has_model_modifier_name(model, "lazy") {
+      raise CompilerError::InvalidDirective(
+        "unsupported v-model modifier `.lazy` on <select multiple>",
+      )
+    }
+  }
+}
+
+///|
+
+///|
+fn validate_component_model_binding(
+  tag : String,
+  attrs : Array[TemplateAttr],
+  model : TemplateModel,
+) -> Unit raise CompilerError {
+  for modifier in model.modifiers {
+    raise CompilerError::InvalidDirective(
+      "component v-model modifiers are not supported yet on <\{tag}>: `.\{modifier}`",
+    )
+  }
+  let prop_name = model.argument.unwrap_or("modelValue")
+  let event_name = "update:" + prop_name
+  if has_attr_with_kind(attrs, event_name, Event) {
+    raise CompilerError::InvalidDirective(
+      "duplicate event listener `\{event_name}` on <\{tag}>",
+    )
   }
 }
 
@@ -248,16 +289,10 @@ fn occupied_directive_value(target : String?) -> String? {
 
 ///|
 fn reject_unsupported_slot_outlet(
-  attr : ParsedTemplateAttr,
-  tag : String,
-) -> Unit raise CompilerError {
-  if attr.name == "v-slot" ||
-    attr.name.has_prefix("v-slot:") ||
-    attr.name.has_prefix("#") {
-    raise CompilerError::InvalidDirective(
-      "slot outlet syntax is not supported yet on <\{tag}>",
-    )
-  }
+  _attr : ParsedTemplateAttr,
+  _tag : String,
+) -> Unit {
+  // v-slot / #name is now supported; validation happens in build_template_element
 }
 
 ///|
@@ -285,23 +320,32 @@ fn validate_component_bindings(
   tag : String,
   is_component : Bool,
   attrs : Array[TemplateAttr],
+  component_name_expr : String?,
   model : TemplateModel?,
   island_directive : String?,
   show_expr : String?,
   html_expr : String?,
 ) -> Unit raise CompilerError {
+  if tag == "component" && component_name_expr is None {
+    raise CompilerError::InvalidDirective(
+      "`<component>` requires `:is` or `v-bind:is`",
+    )
+  }
+  if tag == "Teleport" && !has_non_event_attr(attrs, "to") {
+    raise CompilerError::InvalidDirective("`<Teleport>` requires a `to` prop")
+  }
   match island_directive {
-    Some(_) if not(is_component) =>
+    Some(_) if !is_component =>
       raise CompilerError::InvalidDirective(
         "island directives can only be used on component tags: <\{tag}>",
       )
     _ => ()
   }
-  if not(is_component) {
+  if !is_component {
     match html_expr {
       Some(_) if is_void_html_tag(tag) =>
         raise CompilerError::InvalidDirective(
-          "v-html is not supported on void elements: <\{tag}>",
+          "v-unsafe-html is not supported on void elements: <\{tag}>",
         )
       _ => ()
     }
@@ -318,25 +362,15 @@ fn validate_component_bindings(
       )
     None => ()
   }
-  for attr in attrs {
-    if attr.kind == Event {
-      raise CompilerError::InvalidDirective(
-        "component event listeners are not supported yet on <\{tag}>",
-      )
-    }
-  }
   match html_expr {
     Some(_) =>
       raise CompilerError::InvalidDirective(
-        "v-html is not supported on component tags: <\{tag}>",
+        "v-unsafe-html is not supported on component tags: <\{tag}>",
       )
     None => ()
   }
   match model {
-    Some(_) =>
-      raise CompilerError::InvalidDirective(
-        "component v-model is not supported yet on <\{tag}>",
-      )
+    Some(binding) => validate_component_model_binding(tag, attrs, binding)
     None => ()
   }
 }
@@ -349,6 +383,41 @@ fn has_model_modifier_name(model : TemplateModel, expected : String) -> Bool {
     }
   }
   false
+}
+
+///|
+fn validate_event_modifiers(
+  attr : TemplateAttr,
+  tag : String,
+) -> Unit raise CompilerError {
+  let seen : Array[String] = []
+  let mut has_passive = false
+  let mut has_prevent = false
+  for modifier in attr.modifiers {
+    if !is_supported_event_modifier(modifier) {
+      raise CompilerError::InvalidDirective(
+        "unsupported event modifier `.\{modifier}` on <\{tag}>",
+      )
+    }
+    for previous in seen {
+      if previous == modifier {
+        raise CompilerError::InvalidDirective(
+          "duplicate event modifier `.\{modifier}` on <\{tag}>",
+        )
+      }
+    }
+    seen.push(modifier)
+    if modifier == "passive" {
+      has_passive = true
+    } else if modifier == "prevent" {
+      has_prevent = true
+    }
+  }
+  if has_passive && has_prevent {
+    raise CompilerError::InvalidDirective(
+      "event modifiers `.passive` and `.prevent` cannot be combined on <\{tag}>",
+    )
+  }
 }
 
 ///|
@@ -419,6 +488,16 @@ fn has_dynamic_directive_argument(name : String) -> Bool {
 }
 
 ///|
+fn is_supported_event_modifier(name : String) -> Bool {
+  name == "stop" ||
+  name == "prevent" ||
+  name == "self" ||
+  name == "capture" ||
+  name == "once" ||
+  name == "passive"
+}
+
+///|
 fn has_directive_modifier(name : String) -> Bool {
   name.contains(".")
 }
@@ -426,9 +505,14 @@ fn has_directive_modifier(name : String) -> Bool {
 ///|
 fn is_supported_directive_name(name : String) -> Bool {
   name == "v-if" ||
+  name == "v-else" ||
+  name == "v-else-if" ||
+  name == "v-match" ||
+  name == "v-case" ||
+  name == "v-default" ||
   name == "v-for" ||
   name == "v-show" ||
-  name == "v-html" ||
+  name == "v-unsafe-html" ||
   name == "v-once" ||
   name == "key" ||
   name == "ref" ||
@@ -443,6 +527,9 @@ fn is_supported_directive_name(name : String) -> Bool {
   name == "client:only" ||
   name == "client:media" ||
   name == "server:defer" ||
+  name == "v-slot" ||
+  name.has_prefix("v-slot:") ||
+  name.has_prefix("#") ||
   name.has_prefix(":") ||
   name.has_prefix("@") ||
   name.has_prefix("v-bind:") ||

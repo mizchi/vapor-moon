@@ -1,14 +1,17 @@
 ///|
+/// Byte buffer that incrementally frames LSP `Content-Length` messages.
 pub struct MessageBuffer {
   mut pending : @buffer.Buffer
 }
 
 ///|
+/// Create an empty message buffer for the stdio transport.
 pub fn MessageBuffer::new() -> MessageBuffer {
-  { pending: @buffer.Buffer::alloc(0) }
+  { pending: @buffer.Buffer::alloc(0), }
 }
 
 ///|
+/// Append a new byte chunk and drain every complete JSON-RPC message body.
 pub fn MessageBuffer::push(
   self : MessageBuffer,
   chunk : @buffer.Buffer,
@@ -22,6 +25,7 @@ pub fn MessageBuffer::push(
 }
 
 ///|
+/// Add the `Content-Length` header required by the LSP stdio transport.
 pub fn frame_json_text(json_text : String) -> String {
   "Content-Length: " +
   @buffer.Buffer::byteLength(json_text).to_string() +
@@ -30,6 +34,7 @@ pub fn frame_json_text(json_text : String) -> String {
 }
 
 ///|
+/// Drain all complete frames currently available in the pending buffer.
 fn MessageBuffer::drain_messages(self : MessageBuffer) -> Array[String] {
   let messages : Array[String] = []
   while true {
@@ -49,7 +54,8 @@ fn MessageBuffer::drain_messages(self : MessageBuffer) -> Array[String] {
 }
 
 ///|
-fn next_message(pending : @buffer.Buffer) -> (String, Int)? {
+/// Parse the next complete message body from the pending byte buffer.
+fn next_message(pending : @buffer.Buffer) -> (String, Int32)? {
   match find_header_end(pending) {
     Some((header_end, separator_length)) => {
       let header_text = pending.toString(end=header_end)
@@ -71,7 +77,8 @@ fn next_message(pending : @buffer.Buffer) -> (String, Int)? {
 }
 
 ///|
-fn find_header_end(pending : @buffer.Buffer) -> (Int, Int)? {
+/// Find the boundary between LSP headers and the message body.
+fn find_header_end(pending : @buffer.Buffer) -> (Int32, Int32)? {
   let header = @buffer.Buffer::from_string("\r\n\r\n")
   let index = pending.indexOf(header.as_any())
   if index >= 0 {
@@ -87,7 +94,8 @@ fn find_header_end(pending : @buffer.Buffer) -> (Int, Int)? {
 }
 
 ///|
-fn parse_content_length(header_text : String) -> Int? {
+/// Read the `Content-Length` header from a decoded header block.
+fn parse_content_length(header_text : String) -> Int32? {
   for raw_line in header_text.split("\n") {
     let line = raw_line.trim(char_set=" \r")
     if line.to_lower().has_prefix("content-length:") {
@@ -96,7 +104,7 @@ fn parse_content_length(header_text : String) -> Int? {
         return None
       }
       let value = parts[1].trim(char_set=" ").to_string()
-      let parsed = @strconv.parse_int(value) catch { _ => return None }
+      let parsed = @string.parse_int(value) catch { _ => return None }
       return Some(parsed)
     }
   }

@@ -5,57 +5,21 @@ priv struct ScriptSetupContractType {
 }
 
 ///|
-fn collect_script_setup_contract_types(
-  source : String,
-  filename : String,
-) -> Array[ScriptSetupContractType] raise CompilerError {
-  let contracts : Array[ScriptSetupContractType] = []
-  let parseable_source = contract_parse_source(source)
-  let (impls, reports) = @mbt_parser.parse_string(
-    parseable_source,
-    name=filename,
-  )
-  if not(reports.is_empty()) {
-    raise CompilerError::InvalidScriptSetup(reports[0].to_string())
-  }
-  for impl_ in impls {
-    match impl_ {
-      TopTypeDef(type_decl) =>
-        contracts.push(parse_contract_type_decl(parseable_source, type_decl))
-      _ => ()
-    }
-  }
-  contracts
-}
-
-///|
-fn contract_parse_source(source : String) -> String {
-  let chunks : Array[String] = []
-  for chunk in split_top_level_statements(source) {
-    let trimmed = chunk.trim().to_string()
-    if trimmed.length() == 0 || is_script_setup_import_statement(trimmed) {
-      continue
-    }
-    chunks.push(chunk)
-  }
-  chunks.join("\n")
-}
-
-///|
-fn parse_contract_type_decl(
-  source : String,
+fn ScriptSetupSource::parse_contract_type_decl(
+  self : ScriptSetupSource,
   type_decl : @mbt_syntax.TypeDecl,
 ) -> ScriptSetupContractType {
   let fields = match type_decl.components {
-    Record(field_decls) => Some(parse_contract_type_fields(source, field_decls))
+    Record(fields=field_decls, ..) =>
+      Some(self.parse_contract_type_fields(field_decls))
     _ => None
   }
-  { name: type_decl.tycon, fields }
+  { name: type_decl.tycon, fields, }
 }
 
 ///|
-fn parse_contract_type_fields(
-  source : String,
+fn ScriptSetupSource::parse_contract_type_fields(
+  self : ScriptSetupSource,
   field_decls : @list.List[@mbt_syntax.FieldDecl],
 ) -> Array[MacroField] {
   let fields : Array[MacroField] = []
@@ -63,7 +27,7 @@ fn parse_contract_type_fields(
     fields.push({
       name: field_decl.name.label,
       signature: Some(
-        slice_location(source, field_decl.ty.loc()).trim().to_string(),
+        self.slice_location(field_decl.ty.loc()).trim().to_string(),
       ),
       type_identifiers: collect_type_identifiers(field_decl.ty),
       type_shape: classify_macro_field_type_shape(field_decl.ty),
@@ -145,7 +109,7 @@ fn is_unit_type_name(
   constr_id : @mbt_syntax.ConstrId,
   tys : @list.List[@mbt_syntax.Type],
 ) -> Bool {
-  if not(tys.is_empty()) {
+  if !tys.is_empty() {
     return false
   }
   match constr_id.id {
@@ -158,7 +122,7 @@ fn is_unit_type_name(
 }
 
 ///|
-fn[T] list_length(values : @list.List[T]) -> Int {
+fn[T] list_length(values : @list.List[T]) -> Int32 {
   let mut count = 0
   for _ in values {
     count += 1
@@ -191,7 +155,7 @@ fn type_identifier_name(constr_id : @mbt_syntax.ConstrId) -> String {
 
 ///|
 fn push_type_identifier(identifiers : Array[String], name : String) -> Unit {
-  if not(contains_type_identifier(identifiers, name)) {
+  if !contains_type_identifier(identifiers, name) {
     identifiers.push(name)
   }
 }
@@ -207,17 +171,4 @@ fn contains_type_identifier(
     }
   }
   false
-}
-
-///|
-fn find_contract_type(
-  contract_types : Array[ScriptSetupContractType],
-  name : String,
-) -> ScriptSetupContractType? {
-  for contract in contract_types {
-    if contract.name == name {
-      return Some(contract)
-    }
-  }
-  None
 }

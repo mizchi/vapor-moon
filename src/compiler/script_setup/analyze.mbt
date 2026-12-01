@@ -2,22 +2,79 @@
 /// Extract compiler macros from `<script setup>` and lower only runtime-bound helpers.
 
 ///|
+priv struct ScriptSetupContractAnalysis {
+  props_declaration : String?
+  props_binding : String?
+  props : Array[MacroField]
+  prop_defaults : Array[PropDefault]
+  emits_binding : String?
+  emits : Array[MacroField]
+  slots_binding : String?
+  slots : Array[MacroField]
+  expose_binding : String?
+  expose : Array[MacroField]
+}
+
+///|
 pub fn analyze_script_setup(
   source : String,
   filename : String,
+  recover_parse_errors~ : Bool = false,
 ) -> ScriptSetupInfo raise CompilerError {
-  let ir = parse_script_setup_module(source, filename)
-  let contract_types = collect_script_setup_contract_types(source, filename)
+  let source = ScriptSetupSource::new(source, filename)
+  let (ir, contract_types) = source.parse_module_with_contracts(
+    recover_parse_errors~,
+  )
+  let resolver = ScriptSetupContractResolver::new(filename, contract_types)
+  let contracts = ir.analyze_contracts(resolver)
+  let lowered = ir.lowered()
+  {
+    source: ir.render(false),
+    transformed: lowered.render(false),
+    import_entries: ir.import_entries(),
+    template_refs: ir.template_refs(),
+    props_declaration: contracts.props_declaration,
+    props_binding: contracts.props_binding,
+    props: contracts.props,
+    prop_defaults: contracts.prop_defaults,
+    emits_binding: contracts.emits_binding,
+    emits: contracts.emits,
+    slots_binding: contracts.slots_binding,
+    slots: contracts.slots,
+    expose_binding: contracts.expose_binding,
+    expose: contracts.expose,
+  }
+}
+
+///|
+pub fn analyze_script_extern(
+  source : String,
+  filename : String,
+) -> ScriptExternInfo raise CompilerError {
+  let source = ScriptSetupSource::new(source, filename)
+  let (ir, _) = source.parse_module_with_contracts()
+  ir.validate_script_extern(filename)
+  let transformed = ir.render(false)
+  { source: transformed, transformed, import_entries: ir.import_entries(), }
+}
+
+///|
+fn ScriptSetupModule::analyze_contracts(
+  self : ScriptSetupModule,
+  resolver : ScriptSetupContractResolver,
+) -> ScriptSetupContractAnalysis raise CompilerError {
   let mut props_declaration : String? = None
   let mut props_binding : String? = None
   let mut emits_binding : String? = None
   let mut slots_binding : String? = None
+  let mut expose_binding : String? = None
   let mut props : Array[MacroField] = []
   let mut prop_defaults : Array[PropDefault] = []
   let mut emits : Array[MacroField] = []
   let mut slots : Array[MacroField] = []
+  let mut expose : Array[MacroField] = []
 
-  for statement in ir.statements {
+  for statement in self.statements {
     match statement {
       LetStatement(let_stmt) =>
         match let_stmt.expr {
@@ -27,22 +84,19 @@ pub fn analyze_script_setup(
                 match props_binding {
                   Some(_) =>
                     raise CompilerError::InvalidScriptSetup(
-                      "duplicate defineProps() in \{filename}",
+                      "duplicate defineProps() in \{resolver.filename}",
                     )
                   None => {
                     props_declaration = Some(let_stmt.declaration)
                     props_binding = let_stmt.binding
-                    props = resolve_macro_fields(
+                    props = resolver.resolve_macro_fields(
                       macro_,
                       let_stmt.annotation,
-                      contract_types,
-                      filename,
                     )
-                    prop_defaults = resolve_prop_defaults(
+                    prop_defaults = resolver.resolve_prop_defaults(
                       macro_,
                       props,
                       Some(let_stmt.declaration),
-                      filename,
                     )
                   }
                 }
@@ -50,31 +104,41 @@ pub fn analyze_script_setup(
                 match emits_binding {
                   Some(_) =>
                     raise CompilerError::InvalidScriptSetup(
-                      "duplicate defineEmits() in \{filename}",
+                      "duplicate defineEmits() in \{resolver.filename}",
                     )
                   None => {
                     emits_binding = let_stmt.binding
-                    emits = resolve_macro_fields(
+                    emits = resolver.resolve_macro_fields(
                       macro_,
                       let_stmt.annotation,
-                      contract_types,
-                      filename,
                     )
                   }
                 }
-              "defineSlot" =>
+              "defineSlots" =>
                 match slots_binding {
                   Some(_) =>
                     raise CompilerError::InvalidScriptSetup(
-                      "duplicate defineSlot() in \{filename}",
+                      "duplicate defineSlots() in \{resolver.filename}",
                     )
                   None => {
                     slots_binding = let_stmt.binding
-                    slots = resolve_macro_fields(
+                    slots = resolver.resolve_macro_fields(
                       macro_,
                       let_stmt.annotation,
-                      contract_types,
-                      filename,
+                    )
+                  }
+                }
+              "defineExpose" =>
+                match expose_binding {
+                  Some(_) =>
+                    raise CompilerError::InvalidScriptSetup(
+                      "duplicate defineExpose() in \{resolver.filename}",
+                    )
+                  None => {
+                    expose_binding = let_stmt.binding
+                    expose = resolver.resolve_macro_fields(
+                      macro_,
+                      let_stmt.annotation,
                     )
                   }
                 }
@@ -87,49 +151,41 @@ pub fn analyze_script_setup(
           MacroExpr(macro_) =>
             match macro_.name {
               "defineProps" =>
-                if props_binding is Some(_) || not(props.is_empty()) {
+                if props_binding is Some(_) || !props.is_empty() {
                   raise CompilerError::InvalidScriptSetup(
-                    "duplicate defineProps() in \{filename}",
+                    "duplicate defineProps() in \{resolver.filename}",
                   )
                 } else {
-                  props = resolve_macro_fields(
-                    macro_,
-                    None,
-                    contract_types,
-                    filename,
-                  )
-                  prop_defaults = resolve_prop_defaults(
+                  props = resolver.resolve_macro_fields(macro_, None)
+                  prop_defaults = resolver.resolve_prop_defaults(
                     macro_,
                     props,
                     None,
-                    filename,
                   )
                 }
               "defineEmits" =>
-                if emits_binding is Some(_) || not(emits.is_empty()) {
+                if emits_binding is Some(_) || !emits.is_empty() {
                   raise CompilerError::InvalidScriptSetup(
-                    "duplicate defineEmits() in \{filename}",
+                    "duplicate defineEmits() in \{resolver.filename}",
                   )
                 } else {
-                  emits = resolve_macro_fields(
-                    macro_,
-                    None,
-                    contract_types,
-                    filename,
-                  )
+                  emits = resolver.resolve_macro_fields(macro_, None)
                 }
-              "defineSlot" =>
-                if slots_binding is Some(_) || not(slots.is_empty()) {
+              "defineSlots" =>
+                if slots_binding is Some(_) || !slots.is_empty() {
                   raise CompilerError::InvalidScriptSetup(
-                    "duplicate defineSlot() in \{filename}",
+                    "duplicate defineSlots() in \{resolver.filename}",
                   )
                 } else {
-                  slots = resolve_macro_fields(
-                    macro_,
-                    None,
-                    contract_types,
-                    filename,
+                  slots = resolver.resolve_macro_fields(macro_, None)
+                }
+              "defineExpose" =>
+                if expose_binding is Some(_) || !expose.is_empty() {
+                  raise CompilerError::InvalidScriptSetup(
+                    "duplicate defineExpose() in \{resolver.filename}",
                   )
+                } else {
+                  expose = resolver.resolve_macro_fields(macro_, None)
                 }
               _ => ()
             }
@@ -139,12 +195,7 @@ pub fn analyze_script_setup(
     }
   }
 
-  let lowered = lower_script_setup_module(ir)
-
   {
-    source: render_script_setup_module(ir, false),
-    transformed: render_script_setup_module(lowered, false),
-    import_entries: collect_script_setup_import_entries(ir),
     props_declaration,
     props_binding,
     props,
@@ -153,24 +204,69 @@ pub fn analyze_script_setup(
     emits,
     slots_binding,
     slots,
+    expose_binding,
+    expose,
   }
 }
 
 ///|
-fn lower_script_setup_module(ir : ScriptSetupModule) -> ScriptSetupModule {
+fn ScriptSetupModule::validate_script_extern(
+  self : ScriptSetupModule,
+  filename : String,
+) -> Unit raise CompilerError {
+  for statement in self.statements {
+    match statement {
+      LetStatement(let_stmt) => let_stmt.expr.validate_script_extern(filename)
+      ExpressionStatement(expr) => expr.validate_script_extern(filename)
+      ImportStatement(_) | RawStatement(_) => ()
+    }
+  }
+}
+
+///|
+fn ScriptSetupExpression::validate_script_extern(
+  self : ScriptSetupExpression,
+  filename : String,
+) -> Unit raise CompilerError {
+  match self {
+    MacroExpr(macro_) =>
+      match macro_.name {
+        "defineProps"
+        | "defineEmits"
+        | "defineSlots"
+        | "defineExpose"
+        | "useId"
+        | "useTemplateRef" =>
+          raise CompilerError::InvalidScriptExtern(
+            script_extern_setup_only_message(macro_.name, filename),
+          )
+        _ => ()
+      }
+    RawExpr(_) => ()
+  }
+}
+
+///|
+fn script_extern_setup_only_message(name : String, filename : String) -> String {
+  "`" +
+  name +
+  "()` is only supported in <script> setup scope in " +
+  filename +
+  "; move it from <script extern> to <script>"
+}
+
+///|
+fn ScriptSetupModule::lowered(self : ScriptSetupModule) -> ScriptSetupModule {
   let statements : Array[ScriptSetupStatement] = []
   let mut use_id_index = 0
-  for statement in ir.statements {
+  for statement in self.statements {
     match statement {
       ImportStatement(_) => ()
       LetStatement(let_stmt) =>
         match let_stmt.expr {
           MacroExpr(macro_) if is_interface_macro(macro_.name) => ()
           _ => {
-            let (expr, next_index) = lower_script_setup_expr(
-              let_stmt.expr,
-              use_id_index,
-            )
+            let (expr, next_index) = let_stmt.expr.lower(use_id_index)
             use_id_index = next_index
             statements.push(LetStatement({ ..let_stmt, expr, }))
           }
@@ -179,9 +275,7 @@ fn lower_script_setup_module(ir : ScriptSetupModule) -> ScriptSetupModule {
         match expr {
           MacroExpr(macro_) if is_interface_macro(macro_.name) => ()
           _ => {
-            let (lowered, next_index) = lower_script_setup_expr(
-              expr, use_id_index,
-            )
+            let (lowered, next_index) = expr.lower(use_id_index)
             use_id_index = next_index
             statements.push(ExpressionStatement(lowered))
           }
@@ -193,41 +287,44 @@ fn lower_script_setup_module(ir : ScriptSetupModule) -> ScriptSetupModule {
 }
 
 ///|
-fn lower_script_setup_expr(
-  expr : ScriptSetupExpression,
-  use_id_index : Int,
-) -> (ScriptSetupExpression, Int) {
-  match expr {
-    RawExpr(_) => (expr, use_id_index)
+fn ScriptSetupExpression::lower(
+  self : ScriptSetupExpression,
+  use_id_index : Int32,
+) -> (ScriptSetupExpression, Int32) {
+  match self {
+    RawExpr(_) => (self, use_id_index)
     MacroExpr(macro_) =>
       match macro_.name {
         "useId" =>
           (
             RawExpr(
-              "@vm.use_id(component_name, " + use_id_index.to_string() + ")",
+              "@hlp.use_id(component_name, " + use_id_index.to_string() + ")",
             ),
             use_id_index + 1,
           )
         "useTemplateRef" =>
-          (RawExpr("@vm.use_template_ref(" + macro_.args + ")"), use_id_index)
-        _ => (expr, use_id_index)
+          (RawExpr("@hlp.use_template_ref(" + macro_.args + ")"), use_id_index)
+        _ => (self, use_id_index)
       }
   }
 }
 
 ///|
 fn is_interface_macro(name : String) -> Bool {
-  name == "defineProps" || name == "defineEmits" || name == "defineSlot"
+  name == "defineProps" ||
+  name == "defineEmits" ||
+  name == "defineSlots" ||
+  name == "defineExpose"
 }
 
 ///|
-fn collect_script_setup_import_entries(ir : ScriptSetupModule) -> Array[String] {
+fn ScriptSetupModule::import_entries(self : ScriptSetupModule) -> Array[String] {
   let entries : Array[String] = []
-  for statement in ir.statements {
+  for statement in self.statements {
     match statement {
       ImportStatement(parts) =>
         for entry in parts {
-          if not(array_contains(entries, entry)) {
+          if !array_contains(entries, entry) {
             entries.push(entry)
           }
         }
@@ -235,6 +332,39 @@ fn collect_script_setup_import_entries(ir : ScriptSetupModule) -> Array[String] 
     }
   }
   entries
+}
+
+///|
+fn ScriptSetupModule::template_refs(
+  self : ScriptSetupModule,
+) -> Array[ScriptSetupTemplateRef] {
+  let refs : Array[ScriptSetupTemplateRef] = []
+  for statement in self.statements {
+    match statement {
+      LetStatement(let_stmt) =>
+        let_stmt.expr.collect_template_refs(let_stmt.binding, refs)
+      ExpressionStatement(expr) => expr.collect_template_refs(None, refs)
+      ImportStatement(_) | RawStatement(_) => ()
+    }
+  }
+  refs
+}
+
+///|
+fn ScriptSetupExpression::collect_template_refs(
+  self : ScriptSetupExpression,
+  binding_name : String?,
+  refs : Array[ScriptSetupTemplateRef],
+) -> Unit {
+  match self {
+    MacroExpr(macro_) if macro_.name == "useTemplateRef" =>
+      refs.push({
+        binding_name,
+        arg_source: macro_.args,
+        ref_name: macro_.static_string_arg,
+      })
+    _ => ()
+  }
 }
 
 ///|

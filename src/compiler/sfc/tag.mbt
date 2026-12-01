@@ -36,7 +36,7 @@ fn reject_unsupported_attrs(
     }
     if attr.name == "generic" && block.kind != ScriptSetup {
       raise CompilerError::InvalidSfc(
-        "`generic` is only supported on <script setup> in \{filename}",
+        "`generic` is only supported on <script> in \{filename}",
       )
     }
   }
@@ -51,15 +51,25 @@ fn validate_block_attrs(
   for attr in block.attrs {
     if has_seen_block_attr(seen, attr.name) {
       raise CompilerError::InvalidSfc(
-        "duplicate `\{attr.name}` attribute on <\{block_tag_name(block.kind)}\{block_tag_suffix(block.kind)}> in \{filename}",
+        "duplicate `\{attr.name}` attribute on \{block_tag_display(block)} in \{filename}",
       )
     }
     seen.push(attr.name)
-    if not(is_supported_block_attr(block.kind, attr.name)) {
+    if !is_supported_block_attr(block.kind, attr.name) {
       match attr.name {
         "setup" =>
+          if block.kind == ScriptExtern {
+            raise CompilerError::InvalidSfc(
+              "`setup` cannot be combined with `extern` on <script extern> in \{filename}",
+            )
+          } else {
+            raise CompilerError::InvalidSfc(
+              "`setup` is only supported on <script> in \{filename}",
+            )
+          }
+        "extern" =>
           raise CompilerError::InvalidSfc(
-            "`setup` is only supported on <script> in \{filename}",
+            "`extern` is only supported on <script> in \{filename}",
           )
         "scoped" =>
           raise CompilerError::InvalidSfc(
@@ -67,7 +77,7 @@ fn validate_block_attrs(
           )
         _ =>
           raise CompilerError::InvalidSfc(
-            "unsupported attribute `\{attr.name}` on <\{block_tag_name(block.kind)}\{block_tag_suffix(block.kind)}> in \{filename}",
+            "unsupported attribute `\{attr.name}` on \{block_tag_display(block)} in \{filename}",
           )
       }
     }
@@ -78,7 +88,7 @@ fn validate_block_attrs(
             Some(value) if value.trim().length() > 0 => ()
             _ =>
               raise CompilerError::InvalidSfc(
-                "`generic` requires a value on <script setup> in \{filename}",
+                "`generic` requires a value on \{block_tag_display(block)} in \{filename}",
               )
           }
         }
@@ -86,17 +96,25 @@ fn validate_block_attrs(
         match attr.value {
           Some(_) =>
             raise CompilerError::InvalidSfc(
-              "`setup` does not take a value on <\{block_tag_name(block.kind)}\{block_tag_suffix(block.kind)}> in \{filename}",
+              "`setup` does not take a value on \{block_tag_display(block)} in \{filename}",
+            )
+          None => ()
+        }
+      "extern" =>
+        match attr.value {
+          Some(_) =>
+            raise CompilerError::InvalidSfc(
+              "`extern` does not take a value on <script extern> in \{filename}",
             )
           None => ()
         }
       "scoped" =>
         match attr.value {
-          Some(_) =>
+          Some(value) if !is_scoped_style_disabled_value(value) =>
             raise CompilerError::InvalidSfc(
-              "`scoped` does not take a value on <style> in \{filename}",
+              "`scoped` only accepts `false` on <style> in \{filename}",
             )
-          None => ()
+          _ => ()
         }
       _ => ()
     }
@@ -117,26 +135,32 @@ fn has_seen_block_attr(seen : Array[String], target : String) -> Bool {
 fn block_tag_name(kind : BlockKind) -> String {
   match kind {
     Template => "template"
-    Script | ScriptSetup => "script"
+    ScriptSetup | ScriptExtern => "script"
     Style => "style"
   }
 }
 
 ///|
-fn block_tag_suffix(kind : BlockKind) -> String {
-  match kind {
-    ScriptSetup => " setup"
+fn block_tag_suffix(block : SfcBlock) -> String {
+  match block.kind {
+    ScriptSetup => if has_attr(block.attrs, "setup") { " setup" } else { "" }
+    ScriptExtern => " extern"
     _ => ""
   }
+}
+
+///|
+fn block_tag_display(block : SfcBlock) -> String {
+  "<" + block_tag_name(block.kind) + block_tag_suffix(block) + ">"
 }
 
 ///|
 fn is_supported_block_attr(kind : BlockKind, name : String) -> Bool {
   match kind {
     Template => name == "lang" || name == "src" || name == "generic"
-    Script => name == "lang" || name == "src"
     ScriptSetup =>
       name == "setup" || name == "generic" || name == "lang" || name == "src"
+    ScriptExtern => name == "extern" || name == "lang" || name == "src"
     Style => name == "scoped" || name == "lang" || name == "src"
   }
 }
@@ -152,12 +176,29 @@ fn find_attr_value(attrs : Array[BlockAttr], name : String) -> String? {
 }
 
 ///|
+fn style_block_is_scoped(attrs : Array[BlockAttr]) -> Bool {
+  match find_attr_value(attrs, "scoped") {
+    Some(value) => !is_scoped_style_disabled_value(value)
+    None => true
+  }
+}
+
+///|
+fn is_scoped_style_disabled_value(value : String) -> Bool {
+  let normalized = StringBuilder::new()
+  for ch in value.trim() {
+    normalized.write_char(to_lower_char(ch))
+  }
+  normalized.to_string() == "false"
+}
+
+///|
 fn read_start_tag(
   source : String,
   chars : Array[Char],
-  start : Int,
+  start : Int32,
   filename : String,
-) -> (String, Array[BlockAttr], Int, Bool)? raise CompilerError {
+) -> (String, Array[BlockAttr], Int32, Bool)? raise CompilerError {
   if chars[start] != '<' {
     return None
   }
@@ -215,7 +256,7 @@ fn read_start_tag(
 }
 
 ///|
-fn read_end_tag_name(chars : Array[Char], start : Int) -> (String, Int)? {
+fn read_end_tag_name(chars : Array[Char], start : Int32) -> (String, Int32)? {
   if start + 2 >= chars.length() ||
     chars[start] != '<' ||
     chars[start + 1] != '/' {
@@ -263,8 +304,7 @@ fn parse_block_attrs(
       )
     }
     let name_start = cursor
-    if cursor >= chars.length() ||
-      not(is_block_attr_name_start_char(chars[cursor])) {
+    if cursor >= chars.length() || !is_block_attr_name_start_char(chars[cursor]) {
       raise CompilerError::InvalidSfc(
         "expected attribute name in <\{tag}> start tag of \{filename}",
       )
@@ -280,10 +320,10 @@ fn parse_block_attrs(
       cursor += 1
       cursor = skip_spaces(chars, cursor)
       let (value, next) = read_attr_value(header, chars, cursor, tag, filename)
-      attrs.push({ name, value: Some(value) })
+      attrs.push({ name, value: Some(value), })
       cursor = next
     } else {
-      attrs.push({ name, value: None })
+      attrs.push({ name, value: None, })
     }
   }
   attrs
@@ -293,10 +333,10 @@ fn parse_block_attrs(
 fn read_attr_value(
   source : String,
   chars : Array[Char],
-  start : Int,
+  start : Int32,
   tag : String,
   filename : String,
-) -> (String, Int) raise CompilerError {
+) -> (String, Int32) raise CompilerError {
   if start >= chars.length() {
     raise CompilerError::InvalidSfc(
       "expected attribute value in <\{tag}> start tag of \{filename}",
@@ -324,8 +364,8 @@ fn read_attr_value(
   } else {
     let mut cursor = start
     while cursor < chars.length() &&
-          not(is_block_space(chars[cursor])) &&
-          not(is_attr_value_self_closing_boundary(chars, cursor)) {
+          !is_block_space(chars[cursor]) &&
+          !is_attr_value_self_closing_boundary(chars, cursor) {
       cursor += 1
     }
     if cursor == start {
@@ -340,7 +380,7 @@ fn read_attr_value(
 ///|
 fn is_attr_value_self_closing_boundary(
   chars : Array[Char],
-  start : Int,
+  start : Int32,
 ) -> Bool {
   if chars[start] != '/' {
     return false
@@ -363,7 +403,7 @@ fn is_block_attr_name_continue_char(c : Char) -> Bool {
 }
 
 ///|
-fn skip_spaces(chars : Array[Char], start : Int) -> Int {
+fn skip_spaces(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start
   while cursor < chars.length() && is_block_space(chars[cursor]) {
     cursor += 1

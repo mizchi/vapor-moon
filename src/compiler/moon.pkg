@@ -1,14 +1,12 @@
 import {
-  "ubugeeei/vapor_moon/src/compiler/codegen" @codegen,
-  "ubugeeei/vapor_moon/src/compiler/common" @common,
-  "ubugeeei/vapor_moon/src/compiler/script_setup" @script_setup,
-  "ubugeeei/vapor_moon/src/compiler/sfc" @sfc,
-  "ubugeeei/vapor_moon/src/compiler/template" @template,
-  "moonbitlang/core/list" @list,
+  "ubugeeei/vapor_moon/src/compiler/codegen",
+  "ubugeeei/vapor_moon/src/compiler/common",
+  "ubugeeei/vapor_moon/src/compiler/script_setup",
+  "ubugeeei/vapor_moon/src/compiler/sfc",
+  "ubugeeei/vapor_moon/src/compiler/template",
+  "moonbitlang/core/list",
   "moonbitlang/parser" @mbt_parser,
   "moonbitlang/parser/syntax" @mbt_syntax,
 }
 
-options(
-  "supported-targets": "all",
-)
+supported_targets = "all"

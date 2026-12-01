@@ -1,10 +1,10 @@
-<script setup>
+<script>
 struct Slots {
   default : Unit
   footer : String
 }
 
-let slots : Slots = defineSlot()
+let slots : Slots = defineSlots()
 </script>
 
 <template>

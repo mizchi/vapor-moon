@@ -1,21 +1,27 @@
 ///|
 fn render_client_nodes(
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
+  node_counter : Array[Int32],
 ) -> String {
   if nodes.length() == 1 {
-    indent_block(render_client_node(nodes[0], indent, scope_id, false), indent)
+    indent_block(
+      render_client_node(nodes[0], indent, scope_id, node_counter, false),
+      indent,
+    )
   } else {
-    let children = render_client_children(nodes, indent, scope_id, false)
-    indent_block("@vm_dom.fragment(" + children + ")", indent)
+    let children = render_client_children(
+      nodes, indent, scope_id, node_counter, false,
+    )
+    indent_block("@dom.frag(" + children + ")", indent)
   }
 }
 
 ///|
 fn render_server_nodes(
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
 ) -> String {
   if nodes.length() == 1 {
@@ -29,45 +35,115 @@ fn render_server_nodes(
 ///|
 fn render_client_node(
   node : TemplateNode,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   match node {
-    Text(content) => "@vm_dom.text(" + quote(content) + ")"
+    Text(content) => "@dom.text(" + quote(content) + ")"
     Interpolation(expr) =>
       if static_mode {
-        "@vm_dom.text(" + expr + ".to_string())"
+        "@dom.text(" + expr + ".to_string())"
       } else {
-        "@vm_dom.text_expr(fn() { " + expr + ".to_string() })"
+        render_client_dynamic_text(expr, indent, node_counter)
       }
     Element(element) => {
       let next_static = static_mode || element.once
       let rendered = if element.is_component {
-        render_client_component(element, indent, scope_id, next_static)
+        render_client_component(
+          element, indent, scope_id, node_counter, next_static,
+        )
       } else {
-        render_client_element(element, indent, scope_id, next_static)
+        render_client_element(
+          element, indent, scope_id, node_counter, next_static,
+        )
       }
       wrap_client_directives(element, rendered)
     }
+    Conditional(branches) =>
+      render_client_conditional(
+        branches, indent, scope_id, node_counter, static_mode,
+      )
+    Match(node) =>
+      render_client_match(node, indent, scope_id, node_counter, static_mode)
   }
+}
+
+///|
+fn render_client_match(
+  node : MatchNode,
+  indent : Int32,
+  scope_id : String?,
+  node_counter : Array[Int32],
+  static_mode : Bool,
+) -> String {
+  let sb = StringBuilder::new()
+  sb.write_string("match " + node.expr + " {\n")
+  for branch in node.branches {
+    let rendered = render_client_node(
+      Element(branch.element),
+      indent + 4,
+      scope_id,
+      node_counter,
+      static_mode,
+    )
+    sb.write_string(spaces(indent + 2) + branch.pattern + " =>\n")
+    sb.write_string(indent_block(rendered, indent + 4))
+    sb.write_string("\n")
+  }
+  sb.write_string(spaces(indent) + "}")
+  sb.to_string()
+}
+
+///|
+fn render_client_conditional(
+  branches : Array[ConditionalBranch],
+  indent : Int32,
+  scope_id : String?,
+  node_counter : Array[Int32],
+  static_mode : Bool,
+) -> String {
+  let sb = StringBuilder::new()
+  for i, branch in branches {
+    let rendered = render_client_node(
+      Element(branch.element),
+      indent + 2,
+      scope_id,
+      node_counter,
+      static_mode,
+    )
+    match branch.condition {
+      Some(condition) =>
+        if i == 0 {
+          sb.write_string("if " + condition + " {\n")
+        } else {
+          sb.write_string(" else if " + condition + " {\n")
+        }
+      None => sb.write_string(" else {\n")
+    }
+    sb.write_string(indent_block(rendered, indent + 2))
+    sb.write_string("\n" + spaces(indent) + "}")
+  }
+  sb.to_string()
 }
 
 ///|
 fn render_client_append_statements(
   target_expr : String,
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> Array[String] {
   let statements : Array[String] = []
   for node in nodes {
     statements.push(
-      "@vm_dom.append_child(" +
+      "@dom.append(" +
       target_expr +
       ", " +
-      render_client_node(node, indent + 2, scope_id, static_mode) +
+      render_client_node(node, indent + 2, scope_id, node_counter, static_mode) +
       ")",
     )
   }
@@ -75,9 +151,24 @@ fn render_client_append_statements(
 }
 
 ///|
+fn render_client_dynamic_text(
+  expr : String,
+  indent : Int32,
+  node_counter : Array[Int32],
+) -> String {
+  let node_name = next_client_node_name(node_counter)
+  let statements : Array[String] = [
+    "let " + node_name + " = @dom.text(\"\")",
+    "@dom.setText(" + node_name + ", fn() { " + expr + ".to_string() })",
+    node_name,
+  ]
+  render_client_iife(statements, indent)
+}
+
+///|
 fn render_server_node(
   node : TemplateNode,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -98,7 +189,64 @@ fn render_server_node(
       }
       wrap_server_directives(element, rendered)
     }
+    Conditional(branches) =>
+      render_server_conditional(branches, indent, scope_id, static_mode)
+    Match(node) => render_server_match(node, indent, scope_id, static_mode)
   }
+}
+
+///|
+fn render_server_match(
+  node : MatchNode,
+  indent : Int32,
+  scope_id : String?,
+  static_mode : Bool,
+) -> String {
+  let sb = StringBuilder::new()
+  sb.write_string("match " + node.expr + " {\n")
+  for branch in node.branches {
+    let rendered = render_server_node(
+      Element(branch.element),
+      indent + 4,
+      scope_id,
+      static_mode,
+    )
+    sb.write_string(spaces(indent + 2) + branch.pattern + " =>\n")
+    sb.write_string(indent_text(rendered, indent + 4))
+    sb.write_string("\n")
+  }
+  sb.write_string(spaces(indent) + "}")
+  sb.to_string()
+}
+
+///|
+fn render_server_conditional(
+  branches : Array[ConditionalBranch],
+  indent : Int32,
+  scope_id : String?,
+  static_mode : Bool,
+) -> String {
+  let sb = StringBuilder::new()
+  for i, branch in branches {
+    let rendered = render_server_node(
+      Element(branch.element),
+      indent + 2,
+      scope_id,
+      static_mode,
+    )
+    match branch.condition {
+      Some(condition) =>
+        if i == 0 {
+          sb.write_string("if " + condition + " {\n")
+        } else {
+          sb.write_string(" else if " + condition + " {\n")
+        }
+      None => sb.write_string(" else {\n")
+    }
+    sb.write_string(indent_text(rendered, indent + 2))
+    sb.write_string("\n" + spaces(indent) + "}")
+  }
+  sb.to_string()
 }
 
 ///|
@@ -109,13 +257,13 @@ fn wrap_client_directives(
   let mut current = rendered
   match element.if_expr {
     Some(expr) =>
-      current = "@vm_dom.show(fn() { " + expr + " }, fn() { " + current + " })"
+      current = "@dom.show(fn() { " + expr + " }, fn() { " + current + " })"
     None => ()
   }
   match element.for_binding {
     Some(binding) => {
       let index_name = binding.index.unwrap_or("_index")
-      current = "@vm_dom.for_each(fn() { " +
+      current = "@dom.each(fn() { " +
         binding.source +
         " }, fn(" +
         binding.value +

@@ -1,18 +1,21 @@
 ///|
-fn skip_inline_gap(source : String, chars : Array[Char], start : Int) -> Int {
+fn ScriptSetupSource::skip_inline_gap(
+  self : ScriptSetupSource,
+  start : Int32,
+) -> Int32 {
   let mut cursor = start
-  while cursor < chars.length() {
-    let current = chars[cursor]
+  while cursor < self.chars.length() {
+    let current = self.chars[cursor]
     if current == ' ' || current == '\n' || current == '\t' || current == '\r' {
       cursor += 1
       continue
     }
-    if starts_with_local(source, cursor, "//") {
-      cursor = skip_line_comment(chars, cursor)
+    if self.starts_with(cursor, "//") {
+      cursor = self.skip_line_comment(cursor)
       continue
     }
-    if starts_with_local(source, cursor, "/*") {
-      cursor = skip_block_comment(chars, cursor)
+    if self.starts_with(cursor, "/*") {
+      cursor = self.skip_block_comment(cursor)
       continue
     }
     return cursor
@@ -21,14 +24,16 @@ fn skip_inline_gap(source : String, chars : Array[Char], start : Int) -> Int {
 }
 
 ///|
-fn starts_with_local(source : String, start : Int, expected : String) -> Bool {
-  let expected_chars = expected.to_array()
-  if start + expected_chars.length() > source.length() {
+fn ScriptSetupSource::starts_with(
+  self : ScriptSetupSource,
+  start : Int32,
+  expected : String,
+) -> Bool {
+  if start + expected.length() > self.source.length() {
     return false
   }
-  let chars = source.to_array()
-  for index in 0..<expected_chars.length() {
-    if chars[start + index] != expected_chars[index] {
+  for index in 0..<expected.length() {
+    if self.source[start + index] != expected[index] {
       return false
     }
   }
@@ -36,57 +41,68 @@ fn starts_with_local(source : String, start : Int, expected : String) -> Bool {
 }
 
 ///|
-fn skip_line_comment(chars : Array[Char], start : Int) -> Int {
+fn ScriptSetupSource::skip_line_comment(
+  self : ScriptSetupSource,
+  start : Int32,
+) -> Int32 {
   let mut cursor = start + 2
-  while cursor < chars.length() {
-    if chars[cursor] == '\n' {
+  while cursor < self.chars.length() {
+    if self.chars[cursor] == '\n' {
       return cursor + 1
     }
     cursor += 1
   }
-  chars.length()
+  self.chars.length()
 }
 
 ///|
-fn skip_block_comment(chars : Array[Char], start : Int) -> Int {
+fn ScriptSetupSource::skip_block_comment(
+  self : ScriptSetupSource,
+  start : Int32,
+) -> Int32 {
   let mut cursor = start + 2
-  while cursor + 1 < chars.length() {
-    if chars[cursor] == '*' && chars[cursor + 1] == '/' {
+  while cursor + 1 < self.chars.length() {
+    if self.chars[cursor] == '*' && self.chars[cursor + 1] == '/' {
       return cursor + 2
     }
     cursor += 1
   }
-  chars.length()
+  self.chars.length()
 }
 
 ///|
-fn skip_quoted(chars : Array[Char], start : Int, marker : Char) -> Int {
+fn ScriptSetupSource::skip_quoted(
+  self : ScriptSetupSource,
+  start : Int32,
+  marker : Char,
+) -> Int32 {
   let mut cursor = start + 1
-  while cursor < chars.length() {
-    if chars[cursor] == '\\' {
+  while cursor < self.chars.length() {
+    if self.chars[cursor] == '\\' {
       cursor += 2
       continue
     }
-    if chars[cursor] == marker {
+    if self.chars[cursor] == marker {
       return cursor + 1
     }
     cursor += 1
   }
-  chars.length()
+  self.chars.length()
 }
 
 ///|
-fn starts_multiline_string_line(chars : Array[Char], start : Int) -> Bool {
-  if not(
-      start + 1 < chars.length() &&
-      chars[start] == '#' &&
-      chars[start + 1] == '|',
-    ) {
+fn ScriptSetupSource::starts_multiline_string_line(
+  self : ScriptSetupSource,
+  start : Int32,
+) -> Bool {
+  if !(start + 1 < self.chars.length() &&
+    self.chars[start] == '#' &&
+    self.chars[start + 1] == '|') {
     return false
   }
   let mut cursor = start
   while cursor > 0 {
-    let previous = chars[cursor - 1]
+    let previous = self.chars[cursor - 1]
     if previous == '\n' || previous == '\r' {
       return true
     }
@@ -100,15 +116,18 @@ fn starts_multiline_string_line(chars : Array[Char], start : Int) -> Bool {
 }
 
 ///|
-fn skip_multiline_string_line(chars : Array[Char], start : Int) -> Int {
+fn ScriptSetupSource::skip_multiline_string_line(
+  self : ScriptSetupSource,
+  start : Int32,
+) -> Int32 {
   let mut cursor = start + 2
-  while cursor < chars.length() {
-    if chars[cursor] == '\n' {
+  while cursor < self.chars.length() {
+    if self.chars[cursor] == '\n' {
       return cursor + 1
     }
     cursor += 1
   }
-  chars.length()
+  self.chars.length()
 }
 
 ///|
@@ -116,31 +135,26 @@ fn is_identifier_literal(source : String) -> Bool {
   if source.length() == 0 {
     return false
   }
-  let chars = source.to_array()
-  let first = chars[0]
-  if not(
-      (first >= 'a' && first <= 'z') ||
-      (first >= 'A' && first <= 'Z') ||
-      first == '_' ||
-      first == '$',
-    ) {
+  let first = source[0].to_int()
+  if !((first >= 'a'.to_int() && first <= 'z'.to_int()) ||
+    (first >= 'A'.to_int() && first <= 'Z'.to_int()) ||
+    first == '_'.to_int() ||
+    first == '$'.to_int()) {
     return false
   }
-  let mut cursor = 1
-  while cursor < chars.length() {
-    if not(is_identifier_char(chars[cursor])) {
+  for i in 1..<source.length() {
+    if !is_identifier_charcode(source[i].to_int()) {
       return false
     }
-    cursor += 1
   }
   true
 }
 
 ///|
-fn is_identifier_char(c : Char) -> Bool {
-  (c >= 'a' && c <= 'z') ||
-  (c >= 'A' && c <= 'Z') ||
-  (c >= '0' && c <= '9') ||
-  c == '_' ||
-  c == '$'
+fn is_identifier_charcode(c : Int32) -> Bool {
+  (c >= 'a'.to_int() && c <= 'z'.to_int()) ||
+  (c >= 'A'.to_int() && c <= 'Z'.to_int()) ||
+  (c >= '0'.to_int() && c <= '9'.to_int()) ||
+  c == '_'.to_int() ||
+  c == '$'.to_int()
 }

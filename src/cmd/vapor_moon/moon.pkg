@@ -1,13 +1,8 @@
 import {
-  "ubugeeei/vapor_moon/src/compiler" @compiler,
-  "ubugeeei/vapor_moon/src/tooling" @tooling,
-  "moonbitlang/core/env" @env,
-  "moonbitlang/core/encoding/utf8" @utf8,
-  "moonbitlang/core/strconv" @strconv,
-  "moonbitlang/x/fs" @fs,
+  "ubugeeei/vapor_moon/src/cmd/vapor_moon_cli" @cli,
+  "moonbitlang/core/env",
 }
 
-options(
-  "is-main": true,
-  "supported-targets": "native",
-)
+supported_targets = "native"
+
+pkgtype(kind: "executable")

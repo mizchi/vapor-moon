@@ -34,7 +34,7 @@ fn parse_blocks(
     }
     match read_start_tag(source, chars, cursor, filename) {
       Some((tag, attrs, tag_end, self_closing)) => {
-        if not(is_top_level_tag(tag)) {
+        if !is_top_level_tag(tag) {
           raise CompilerError::InvalidSfc(
             "unexpected top-level tag <\{tag}> in \{filename}",
           )
@@ -58,7 +58,7 @@ fn parse_blocks(
               kind,
               attrs,
               content: content.trim().to_string(),
-              span: { start: cursor, end },
+              span: { start: cursor, end, },
             })
             cursor = end
           }
@@ -82,9 +82,9 @@ fn find_block_close_start(
   source : String,
   chars : Array[Char],
   tag : String,
-  start : Int,
+  start : Int32,
   filename : String,
-) -> Int? raise CompilerError {
+) -> Int32? raise CompilerError {
   if tag == "template" {
     find_template_block_close(chars, start, filename)
   } else {
@@ -103,9 +103,11 @@ fn classify_block(tag : String, attrs : Array[BlockAttr]) -> BlockKind {
     Template
   } else if tag == "style" {
     Style
+  } else if has_attr(attrs, "extern") {
+    ScriptExtern
   } else if has_attr(attrs, "setup") {
     ScriptSetup
   } else {
-    Script
+    ScriptSetup
   }
 }

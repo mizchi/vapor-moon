@@ -8,8 +8,9 @@ using @common {
   type PropDefault,
   type SfcBlock,
   type SfcDocument,
+  type ScriptSetupTemplateRef,
   type StyleBlock,
 }
 
 ///|
-using @script_setup {analyze_script_setup}
+using @script_setup {analyze_script_extern, analyze_script_setup}

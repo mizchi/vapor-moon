@@ -1,23 +1,37 @@
 ///|
-fn parse_script_setup_module(
-  source : String,
-  filename : String,
-) -> ScriptSetupModule raise CompilerError {
+fn ScriptSetupSource::parse_module_with_contracts(
+  self : ScriptSetupSource,
+  recover_parse_errors~ : Bool = false,
+) -> (ScriptSetupModule, Array[ScriptSetupContractType]) raise CompilerError {
   let statements : Array[ScriptSetupStatement] = []
-  for chunk in split_top_level_statements(source) {
-    let trimmed = chunk.trim().to_string()
-    if trimmed.length() == 0 {
+  let contracts : Array[ScriptSetupContractType] = []
+  for chunk in self.split_top_level_statements() {
+    if chunk.trim().is_empty() {
       continue
     }
-    if is_script_setup_import_statement(trimmed) {
-      for statement in expand_import_statement(trimmed, filename) {
+    let trimmed = chunk.trim().to_string()
+    let chunk_source = ScriptSetupSource::new(trimmed, self.filename)
+    if chunk_source.is_import_statement() {
+      for statement in chunk_source.expand_import_statement() {
         statements.push(statement)
       }
       continue
     }
-    for statement in parse_script_setup_chunk_ast(trimmed, filename) {
-      statements.push(statement)
+    let (impls, reports) = @mbt_parser.parse_string(trimmed, name=self.filename)
+    if !reports.is_empty() {
+      if recover_parse_errors {
+        continue
+      }
+      raise CompilerError::InvalidScriptSetup(reports[0].to_string())
+    }
+    for impl_ in impls {
+      match impl_ {
+        TopTypeDef(type_decl) =>
+          contracts.push(chunk_source.parse_contract_type_decl(type_decl))
+        _ => ()
+      }
+      statements.push(chunk_source.statement_from_ast(impl_))
     }
   }
-  { statements, }
+  ({ statements, }, contracts)
 }

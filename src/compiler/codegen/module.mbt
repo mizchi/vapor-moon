@@ -7,16 +7,23 @@ pub fn emit_client_module(
 ) -> String {
   let sb = StringBuilder::new()
   let base_imports = [
-    "\"mizchi/luna/dom\" @luna_dom,", "\"ubugeeei/vapor_moon/src/runtime\" @vm,",
-    "\"ubugeeei/vapor_moon/src/runtime/dom\" @vm_dom,",
+    "\"mizchi/luna/dom\" @luna_dom,", "\"ubugeeei/vapor_moon/src/runtime\" @hlp,",
+    "\"ubugeeei/vapor_moon/src/runtime/dom\" @dom,",
   ]
   sb.write_string(
-    emit_import_block(base_imports, doc.script_setup_import_entries),
+    emit_import_block(
+      base_imports,
+      merge_import_entries(
+        doc.script_import_entries,
+        doc.script_setup_import_entries,
+      ),
+    ),
   )
+  emit_extern_script(sb, doc)
   sb.write_string(emit_component_contracts(doc, component_name, true))
   sb.write_string(render_component_signature(doc, component_name, true))
   if doc.script_setup_transformed is Some(script_setup) &&
-    script_setup.trim().length() > 0 {
+    !script_setup.trim().is_empty() {
     sb.write_string(indent_block(script_setup.trim().to_string(), 2))
     sb.write_string("\n")
   }
@@ -25,7 +32,10 @@ pub fn emit_client_module(
     sb.write_string(prop_setup)
     sb.write_string("\n")
   }
-  sb.write_string(render_client_nodes(template, 2, scope_id))
+  let client_node_counter : Array[Int32] = [0]
+  sb.write_string(
+    render_client_nodes(template, 2, scope_id, client_node_counter),
+  )
   sb.write_string("\n}\n\n")
   sb.write_string(emit_component_metadata(doc))
   sb.write_string("\n")
@@ -44,16 +54,23 @@ pub fn emit_server_module(
 ) -> String {
   let sb = StringBuilder::new()
   let base_imports = [
-    "\"mizchi/luna/core\" @luna_core,", "\"ubugeeei/vapor_moon/src/runtime\" @vm,",
+    "\"mizchi/luna/core\" @luna_core,", "\"ubugeeei/vapor_moon/src/runtime\" @hlp,",
     "\"ubugeeei/vapor_moon/src/runtime/server\" @vm_server,",
   ]
   sb.write_string(
-    emit_import_block(base_imports, doc.script_setup_import_entries),
+    emit_import_block(
+      base_imports,
+      merge_import_entries(
+        doc.script_import_entries,
+        doc.script_setup_import_entries,
+      ),
+    ),
   )
+  emit_extern_script(sb, doc)
   sb.write_string(emit_component_contracts(doc, component_name, false))
   sb.write_string(render_component_signature(doc, component_name, false))
   if doc.script_setup_transformed is Some(script_setup) &&
-    script_setup.trim().length() > 0 {
+    !script_setup.trim().is_empty() {
     sb.write_string(indent_block(script_setup.trim().to_string(), 2))
     sb.write_string("\n")
   }
@@ -81,12 +98,12 @@ fn emit_import_block(
 ) -> String {
   let merged : Array[String] = []
   for entry in base_entries {
-    if not(string_array_contains(merged, entry)) {
+    if !string_array_contains(merged, entry) {
       merged.push(entry)
     }
   }
   for entry in extra_entries {
-    if not(string_array_contains(merged, entry)) {
+    if !string_array_contains(merged, entry) {
       merged.push(entry)
     }
   }
@@ -99,6 +116,33 @@ fn emit_import_block(
   }
   sb.write_string("}\n\n")
   sb.to_string()
+}
+
+///|
+fn emit_extern_script(sb : StringBuilder, doc : SfcDocument) -> Unit {
+  if doc.script_transformed is Some(script) && !script.trim().is_empty() {
+    sb.write_string(script.trim().to_string())
+    sb.write_string("\n\n")
+  }
+}
+
+///|
+fn merge_import_entries(
+  first : Array[String],
+  second : Array[String],
+) -> Array[String] {
+  let merged : Array[String] = []
+  for entry in first {
+    if !string_array_contains(merged, entry) {
+      merged.push(entry)
+    }
+  }
+  for entry in second {
+    if !string_array_contains(merged, entry) {
+      merged.push(entry)
+    }
+  }
+  merged
 }
 
 ///|

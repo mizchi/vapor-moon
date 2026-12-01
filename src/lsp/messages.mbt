@@ -1,13 +1,20 @@
 ///|
-pub let invalid_request_code : Int = -32600
+/// JSON-RPC/LSP message builders shared by the server handlers.
 
 ///|
-pub let method_not_found_code : Int = -32601
+/// Standard JSON-RPC error code for malformed request objects.
+pub let invalid_request_code : Int32 = -32600
 
 ///|
-pub let invalid_params_code : Int = -32602
+/// Standard JSON-RPC error code for unsupported methods.
+pub let method_not_found_code : Int32 = -32601
 
 ///|
+/// Standard JSON-RPC error code for structurally invalid parameters.
+pub let invalid_params_code : Int32 = -32602
+
+///|
+/// Build a successful JSON-RPC response frame.
 pub fn success_message(id : @js.Any, result : @js.Any) -> String {
   let payload = json_object([
     ("jsonrpc", @js.any("2.0")),
@@ -18,7 +25,8 @@ pub fn success_message(id : @js.Any, result : @js.Any) -> String {
 }
 
 ///|
-pub fn error_message(id : @js.Any, code : Int, message : String) -> String {
+/// Build an error JSON-RPC response frame.
+pub fn error_message(id : @js.Any, code : Int32, message : String) -> String {
   let payload = json_object([
     ("jsonrpc", @js.any("2.0")),
     ("id", id),
@@ -31,6 +39,7 @@ pub fn error_message(id : @js.Any, code : Int, message : String) -> String {
 }
 
 ///|
+/// Advertise the Vapor Moon server capabilities during `initialize`.
 pub fn initialize_payload() -> @js.Any {
   json_object([
     (
@@ -46,11 +55,20 @@ pub fn initialize_payload() -> @js.Any {
         ),
         ("hoverProvider", @js.any(true)),
         ("definitionProvider", @js.any(true)),
+        ("referencesProvider", @js.any(true)),
+        ("documentFormattingProvider", @js.any(true)),
         (
           "completionProvider",
           json_object([
             ("resolveProvider", @js.any(false)),
-            ("triggerCharacters", @js.any([".", ":", "-", "@"])),
+            ("triggerCharacters", json_array([".", ":", "-", "@", "#"])),
+          ]),
+        ),
+        ("renameProvider", json_object([("prepareProvider", @js.any(true))])),
+        (
+          "codeActionProvider",
+          json_object([
+            ("codeActionKinds", json_array(["quickfix", "refactor"])),
           ]),
         ),
       ]),
@@ -59,7 +77,7 @@ pub fn initialize_payload() -> @js.Any {
       "serverInfo",
       json_object([
         ("name", @js.any("Vapor Moon LSP")),
-        ("version", @js.any("0.1.0")),
+        ("version", @js.any(@compiler_common.VERSION)),
       ]),
     ),
     ("positionEncoding", @js.any("utf-16")),
@@ -67,6 +85,7 @@ pub fn initialize_payload() -> @js.Any {
 }
 
 ///|
+/// Convert a hover result into the LSP `Hover` payload shape.
 pub fn hover_payload(result : @tooling.ToolingHover?) -> @js.Any {
   match result {
     Some(hover) =>
@@ -85,6 +104,7 @@ pub fn hover_payload(result : @tooling.ToolingHover?) -> @js.Any {
 }
 
 ///|
+/// Convert a definition result into the LSP `Location` payload shape.
 pub fn definition_payload(result : @tooling.ToolingDefinition?) -> @js.Any {
   match result {
     Some(definition) =>
@@ -97,6 +117,7 @@ pub fn definition_payload(result : @tooling.ToolingDefinition?) -> @js.Any {
 }
 
 ///|
+/// Convert tooling completion items into the LSP completion-list payload.
 pub fn completion_payload(
   items : Array[@tooling.ToolingCompletionItem],
 ) -> @js.Any {
@@ -104,10 +125,55 @@ pub fn completion_payload(
   for item in items {
     payload.push(completion_item_json(item))
   }
-  json_object([("isIncomplete", @js.any(false)), ("items", @js.any(payload))])
+  json_object([("isIncomplete", @js.any(false)), ("items", json_array(payload))])
 }
 
 ///|
+/// Convert reference locations into the LSP locations array shape.
+pub fn references_payload(
+  locations : Array[@tooling.ToolingLocation],
+) -> @js.Any {
+  let payload : Array[@js.Any] = []
+  for location in locations {
+    payload.push(
+      location_json(filename_to_uri(location.filename), location.range),
+    )
+  }
+  json_array(payload)
+}
+
+///|
+/// Convert text edits into the LSP formatting result payload.
+pub fn formatting_payload(edits : Array[@tooling.ToolingTextEdit]) -> @js.Any {
+  let payload : Array[@js.Any] = []
+  for edit in edits {
+    payload.push(
+      json_object([
+        ("range", range_json(edit.range)),
+        ("newText", @js.any(edit.new_text)),
+      ]),
+    )
+  }
+  json_array(payload)
+}
+
+///|
+/// Phase 1 rename payload: an empty `WorkspaceEdit` keeps the editor in the
+/// rename code path without applying any document changes.
+pub fn empty_workspace_edit() -> @js.Any {
+  json_object([("changes", json_object([]))])
+}
+
+///|
+/// Phase 1 codeAction payload: an empty list signals "no quick fixes here"
+/// without surfacing a method-not-found error.
+pub fn empty_code_action_list() -> @js.Any {
+  let payload : Array[@js.Any] = []
+  json_array(payload)
+}
+
+///|
+/// Build a `textDocument/publishDiagnostics` notification frame.
 pub fn diagnostics_notification(
   uri : String,
   diagnostics : Array[@tooling.ToolingDiagnostic],
@@ -118,11 +184,12 @@ pub fn diagnostics_notification(
   }
   notification_message(
     "textDocument/publishDiagnostics",
-    json_object([("uri", @js.any(uri)), ("diagnostics", @js.any(payload))]),
+    json_object([("uri", @js.any(uri)), ("diagnostics", json_array(payload))]),
   )
 }
 
 ///|
+/// Build a framed JSON-RPC notification with the given method and params.
 fn notification_message(method_name : String, params : @js.Any) -> String {
   let payload = json_object([
     ("jsonrpc", @js.any("2.0")),
@@ -133,6 +200,7 @@ fn notification_message(method_name : String, params : @js.Any) -> String {
 }
 
 ///|
+/// Convert one tooling diagnostic into the LSP diagnostic shape.
 fn diagnostic_json(diagnostic : @tooling.ToolingDiagnostic) -> @js.Any {
   json_object([
     ("range", range_json(diagnostic.location.range)),
@@ -143,6 +211,7 @@ fn diagnostic_json(diagnostic : @tooling.ToolingDiagnostic) -> @js.Any {
 }
 
 ///|
+/// Convert one tooling completion item into the LSP completion-item shape.
 fn completion_item_json(item : @tooling.ToolingCompletionItem) -> @js.Any {
   json_object([
     ("label", @js.any(item.label)),
@@ -154,11 +223,13 @@ fn completion_item_json(item : @tooling.ToolingCompletionItem) -> @js.Any {
 }
 
 ///|
+/// Convert a filename/range pair into the LSP location shape.
 fn location_json(uri : String, range : @tooling.ToolingRange) -> @js.Any {
   json_object([("uri", @js.any(uri)), ("range", range_json(range))])
 }
 
 ///|
+/// Convert a tooling range into the LSP range shape.
 fn range_json(range : @tooling.ToolingRange) -> @js.Any {
   json_object([
     ("start", position_json(range.start)),
@@ -167,6 +238,7 @@ fn range_json(range : @tooling.ToolingRange) -> @js.Any {
 }
 
 ///|
+/// Convert a tooling position into the LSP position shape.
 fn position_json(position : @tooling.ToolingPosition) -> @js.Any {
   json_object([
     ("line", @js.any(position.line)),
@@ -175,7 +247,8 @@ fn position_json(position : @tooling.ToolingPosition) -> @js.Any {
 }
 
 ///|
-fn diagnostic_severity(severity : String) -> Int {
+/// Map textual severities to LSP numeric severity codes.
+fn diagnostic_severity(severity : String) -> Int32 {
   match severity {
     "error" => 1
     "warning" => 2
@@ -185,7 +258,8 @@ fn diagnostic_severity(severity : String) -> Int {
 }
 
 ///|
-fn completion_kind(kind : String) -> Int {
+/// Map Vapor Moon completion categories to LSP completion kinds.
+fn completion_kind(kind : String) -> Int32 {
   match kind {
     "props" | "emit" | "slots" => 5
     "directive" | "macro" | "event" | "binding" => 14

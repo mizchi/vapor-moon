@@ -1,0 +1,108 @@
+name: Release Verify
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  MOONBIT_VERSION: latest
+  MOONBIT_EXPECTED_VERSION: "0.1.20261126"
+  MOONBIT_ARCHIVE_SHA256: "113527a9037fe12e463e6ac1e7698116bf703730243096328e4ac7e2774307c0"
+  MOONBIT_CORE_SHA256: "a3f7d82f1195e28ad9aad7b9b8b4cbca490cbf8146b306a376ea3beba4173751"
+  NODE_VERSION: "24"
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify CHANGELOG section for tagged version
+        run: bash scripts/verify_changelog_section.sh
+      - name: Setup MoonBit
+        uses: ./.github/actions/setup-moonbit
+        with:
+          version: ${{ env.MOONBIT_VERSION }}
+          expected-version: ${{ env.MOONBIT_EXPECTED_VERSION }}
+          archive-sha256: ${{ env.MOONBIT_ARCHIVE_SHA256 }}
+          core-sha256: ${{ env.MOONBIT_CORE_SHA256 }}
+      - name: Moon check
+        run: moon check --deny-warn --warn-list=-deprecated_syntax-deprecated --target native 2> >(grep -v 'WARN Duplicate alias' >&2)
+      - name: Moon native smoke tests
+        run: |
+          moon test --target native src/cmd/vapor_moon
+          moon test --target native src/runtime
+      - name: CLI smoke test
+        run: bash scripts/smoke_cli.sh
+      - name: Package contents
+        run: moon package --list
+      - name: Publish dry run
+        run: bash scripts/verify_publish_dry_run.sh
+
+  vscode-extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Install VS Code extension dependencies
+        run: npm ci --ignore-scripts
+        working-directory: editors/vscode
+      - name: Verify version tracks moon.mod
+        run: |
+          mod_version="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/p' moon.mod)"
+          ext_version="$(node -p "require('./editors/vscode/package.json').version")"
+          if [ "$mod_version" != "$ext_version" ]; then
+            echo "moon.mod version $mod_version differs from VS Code extension version $ext_version" >&2
+            exit 1
+          fi
+      - name: Package extension
+        run: npx --yes @vscode/vsce@latest package --no-dependencies --out vapor-moon.vsix
+        working-directory: editors/vscode
+      - name: Upload .vsix artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: vapor-moon-vsix
+          path: editors/vscode/vapor-moon.vsix
+          if-no-files-found: error
+          retention-days: 30
+      - name: Attach .vsix to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" editors/vscode/vapor-moon.vsix --clobber
+          fi
+      - name: Publish to VS Code Marketplace
+        if: startsWith(github.ref, 'refs/tags/v') && env.VSCE_PAT != ''
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx --yes @vscode/vsce@latest publish --no-dependencies --packagePath vapor-moon.vsix
+        working-directory: editors/vscode

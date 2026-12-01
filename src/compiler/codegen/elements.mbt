@@ -1,36 +1,50 @@
 ///|
 fn render_client_element(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
+  let node_name = next_client_node_name(node_counter)
   let statements : Array[String] = [
-    "let __vm_el = @vm_dom.element(" + quote(element.tag) + ")",
+    "let " + node_name + " = @dom.el(" + quote(element.tag) + ")",
   ]
   for attr in collect_client_attr_entries(element, scope_id, static_mode) {
-    statements.push("@vm_dom.apply_attr_entry(__vm_el, " + attr + ")")
+    statements.push("@dom.setAttr(" + node_name + ", " + attr + ")")
   }
-  if element.html_expr is None && not(element.children.is_empty()) {
+  if element.html_expr is None && !element.children.is_empty() {
     for
       statement in render_client_append_statements(
-        "__vm_el.as_node()",
+        node_name + ".as_node()",
         element.children,
         indent + 4,
         scope_id,
+        node_counter,
         static_mode,
       ) {
       statements.push(statement)
     }
   }
-  statements.push("@vm_dom.to_node(__vm_el)")
+  statements.push("@dom.into(" + node_name + ")")
   render_client_iife(statements, indent)
 }
 
 ///|
+/// Render a host element on the SSR target.
+///
+/// SECURITY: when `element.html_expr` is `Some(expr)`, the element carries a
+/// `v-unsafe-html` binding. We deliberately lower the expression into
+/// `@luna_core.raw_html` without escaping — this is the documented escape
+/// hatch (see README "Security Model" and SECURITY.md). The directive name
+/// keeps the boundary visible to authors; the compiler's only safety
+/// guarantee is the placement check in
+/// `src/compiler/template/builder_validate.mbt` (void elements, components,
+/// and elements with existing children are rejected). Sanitization is the
+/// caller's responsibility.
 fn render_server_element(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -51,23 +65,46 @@ fn render_server_element(
 ///|
 fn render_client_component(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
+  if element.tag == "Teleport" {
+    return render_client_teleport(
+      element, indent, scope_id, node_counter, static_mode,
+    )
+  }
+  if element.tag == "Transition" || element.tag == "TransitionGroup" {
+    return render_client_transition(
+      element, indent, scope_id, node_counter, static_mode,
+    )
+  }
   let props = render_client_component_props(element, static_mode)
   let meta_attrs = render_client_component_meta_attrs(element)
-  let children = render_client_children(
-    element.children,
-    indent + 2,
-    scope_id,
-    static_mode,
-  )
+  let component_name = render_component_name_expr(element)
+  let children = if has_named_slots(element.children) {
+    render_client_slots_record(
+      element.children,
+      indent + 2,
+      scope_id,
+      node_counter,
+      static_mode,
+    )
+  } else {
+    render_client_children(
+      element.children,
+      indent + 2,
+      scope_id,
+      node_counter,
+      static_mode,
+    )
+  }
   match element.island_mode {
     Load | Idle | Visible | Media(_) | Only | ServerDefer =>
       if meta_attrs == "[]" {
-        "@vm_dom.island_dom(" +
-        quote(element.tag) +
+        "@dom.island(" +
+        component_name +
         ", " +
         render_mode_expr(element.island_mode) +
         ", " +
@@ -76,8 +113,8 @@ fn render_client_component(
         children +
         ")"
       } else {
-        "@vm_dom.island_dom_meta(" +
-        quote(element.tag) +
+        "@dom.islandMeta(" +
+        component_name +
         ", " +
         render_mode_expr(element.island_mode) +
         ", " +
@@ -90,16 +127,16 @@ fn render_client_component(
       }
     None =>
       if meta_attrs == "[]" {
-        "@vm_dom.component_dom(" +
-        quote(element.tag) +
+        "@dom.component(" +
+        component_name +
         ", " +
         props +
         ", " +
         children +
         ")"
       } else {
-        "@vm_dom.component_dom_meta(" +
-        quote(element.tag) +
+        "@dom.componentMeta(" +
+        component_name +
         ", " +
         props +
         ", " +
@@ -114,23 +151,34 @@ fn render_client_component(
 ///|
 fn render_server_component(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
+  if element.tag == "Teleport" {
+    return render_server_teleport(element, indent, scope_id, static_mode)
+  }
+  if element.tag == "Transition" || element.tag == "TransitionGroup" {
+    return render_server_transition(element, indent, scope_id, static_mode)
+  }
   let props = render_server_component_props(element, static_mode)
   let meta_attrs = render_server_component_meta_attrs(element)
-  let children = render_server_children(
-    element.children,
-    indent + 2,
-    scope_id,
-    static_mode,
-  )
+  let component_name = render_component_name_expr(element)
+  let children = if has_named_slots(element.children) {
+    render_server_slots_record(
+      element.children,
+      indent + 2,
+      scope_id,
+      static_mode,
+    )
+  } else {
+    render_server_children(element.children, indent + 2, scope_id, static_mode)
+  }
   match element.island_mode {
     Load | Idle | Visible | Media(_) | Only | ServerDefer =>
       if meta_attrs == "[]" {
         "@vm_server.island_ssr(" +
-        quote(element.tag) +
+        component_name +
         ", " +
         props +
         ", " +
@@ -140,7 +188,7 @@ fn render_server_component(
         ")"
       } else {
         "@vm_server.island_ssr_meta(" +
-        quote(element.tag) +
+        component_name +
         ", " +
         props +
         ", " +
@@ -154,7 +202,7 @@ fn render_server_component(
     None =>
       if meta_attrs == "[]" {
         "@vm_server.component_ssr(" +
-        quote(element.tag) +
+        component_name +
         ", " +
         props +
         ", " +
@@ -162,7 +210,7 @@ fn render_server_component(
         ")"
       } else {
         "@vm_server.component_ssr_meta(" +
-        quote(element.tag) +
+        component_name +
         ", " +
         props +
         ", " +
@@ -175,10 +223,111 @@ fn render_server_component(
 }
 
 ///|
+fn render_component_name_expr(element : TemplateElement) -> String {
+  match element.component_name_expr {
+    Some(expr) => expr + ".to_string()"
+    None => quote(element.tag)
+  }
+}
+
+///|
+fn render_client_teleport(
+  element : TemplateElement,
+  indent : Int32,
+  scope_id : String?,
+  node_counter : Array[Int32],
+  static_mode : Bool,
+) -> String {
+  "@dom.teleport(" +
+  render_builtin_string_attr(element, "to", "body") +
+  ", " +
+  render_client_children(
+    element.children,
+    indent + 2,
+    scope_id,
+    node_counter,
+    static_mode,
+  ) +
+  ")"
+}
+
+///|
+fn render_server_teleport(
+  element : TemplateElement,
+  indent : Int32,
+  scope_id : String?,
+  static_mode : Bool,
+) -> String {
+  "@vm_server.teleport_ssr(" +
+  render_builtin_string_attr(element, "to", "body") +
+  ", " +
+  render_server_children(element.children, indent + 2, scope_id, static_mode) +
+  ")"
+}
+
+///|
+fn render_client_transition(
+  element : TemplateElement,
+  indent : Int32,
+  scope_id : String?,
+  node_counter : Array[Int32],
+  static_mode : Bool,
+) -> String {
+  "@dom.transition(" +
+  quote(element.tag) +
+  ", " +
+  render_builtin_string_attr(element, "name", "") +
+  ", " +
+  render_client_children(
+    element.children,
+    indent + 2,
+    scope_id,
+    node_counter,
+    static_mode,
+  ) +
+  ")"
+}
+
+///|
+fn render_server_transition(
+  element : TemplateElement,
+  indent : Int32,
+  scope_id : String?,
+  static_mode : Bool,
+) -> String {
+  "@vm_server.transition_ssr(" +
+  quote(element.tag) +
+  ", " +
+  render_builtin_string_attr(element, "name", "") +
+  ", " +
+  render_server_children(element.children, indent + 2, scope_id, static_mode) +
+  ")"
+}
+
+///|
+fn render_builtin_string_attr(
+  element : TemplateElement,
+  name : String,
+  fallback : String,
+) -> String {
+  for attr in element.attrs {
+    if attr.name == name {
+      match attr.kind {
+        Static | Boolean => return quote(attr.value)
+        Dynamic => return attr.value + ".to_string()"
+        Event => ()
+      }
+    }
+  }
+  quote(fallback)
+}
+
+///|
 fn render_client_children(
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   if nodes.is_empty() {
@@ -188,7 +337,13 @@ fn render_client_children(
   for node in nodes {
     lines.push(
       indent_block(
-        render_client_node(node, indent + 2, scope_id, static_mode),
+        render_client_node(
+          node,
+          indent + 2,
+          scope_id,
+          node_counter,
+          static_mode,
+        ),
         indent + 2,
       ),
     )
@@ -199,7 +354,7 @@ fn render_client_children(
 ///|
 fn render_server_children(
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -219,7 +374,7 @@ fn render_server_children(
 }
 
 ///|
-fn render_client_iife(statements : Array[String], indent : Int) -> String {
+fn render_client_iife(statements : Array[String], indent : Int32) -> String {
   let lines : Array[String] = []
   for statement in statements {
     lines.push(indent_block(statement, indent + 2))
@@ -242,7 +397,7 @@ fn collect_node_islands(node : TemplateNode, result : Array[String]) -> Unit {
     Element(element) => {
       match element.island_mode {
         Load | Idle | Visible | Media(_) | Only | ServerDefer =>
-          if not(local_string_array_contains(result, element.tag)) {
+          if !local_string_array_contains(result, element.tag) {
             result.push(element.tag)
           }
         None => ()
@@ -251,8 +406,144 @@ fn collect_node_islands(node : TemplateNode, result : Array[String]) -> Unit {
         collect_node_islands(child, result)
       }
     }
+    Conditional(branches) =>
+      for branch in branches {
+        collect_node_islands(Element(branch.element), result)
+      }
+    Match(node) =>
+      for branch in node.branches {
+        collect_node_islands(Element(branch.element), result)
+      }
     _ => ()
   }
+}
+
+///|
+fn has_named_slots(children : Array[TemplateNode]) -> Bool {
+  for child in children {
+    match child {
+      Element(element) if element.slot_name is Some(_) => return true
+      _ => ()
+    }
+  }
+  false
+}
+
+///|
+priv struct SlotGroup {
+  name : String
+  nodes : Array[TemplateNode]
+}
+
+///|
+fn group_children_by_slot(children : Array[TemplateNode]) -> Array[SlotGroup] {
+  let groups : Array[SlotGroup] = []
+  let default_nodes : Array[TemplateNode] = []
+  for child in children {
+    match child {
+      Element(element) =>
+        match element.slot_name {
+          Some(name) => {
+            let mut found = false
+            for group in groups {
+              if group.name == name {
+                for inner in element.children {
+                  group.nodes.push(inner)
+                }
+                found = true
+                break
+              }
+            }
+            if !found {
+              let nodes : Array[TemplateNode] = []
+              for inner in element.children {
+                nodes.push(inner)
+              }
+              groups.push({ name, nodes, })
+            }
+          }
+          None => default_nodes.push(child)
+        }
+      _ => default_nodes.push(child)
+    }
+  }
+  if !default_nodes.is_empty() {
+    let mut has_default = false
+    for group in groups {
+      if group.name == "default" {
+        for node in default_nodes {
+          group.nodes.push(node)
+        }
+        has_default = true
+        break
+      }
+    }
+    if !has_default {
+      groups.push({ name: "default", nodes: default_nodes, })
+    }
+  }
+  groups
+}
+
+///|
+fn render_client_slots_record(
+  children : Array[TemplateNode],
+  indent : Int32,
+  scope_id : String?,
+  node_counter : Array[Int32],
+  static_mode : Bool,
+) -> String {
+  let groups = group_children_by_slot(children)
+  let sb = StringBuilder::new()
+  sb.write_string("{\n")
+  for i, group in groups {
+    sb.write_string(spaces(indent + 2))
+    sb.write_string(group.name)
+    sb.write_string(": Some(fn() { ")
+    sb.write_string(
+      render_client_children(
+        group.nodes,
+        indent + 4,
+        scope_id,
+        node_counter,
+        static_mode,
+      ),
+    )
+    sb.write_string(" })")
+    if i < groups.length() - 1 {
+      sb.write_string(",")
+    }
+    sb.write_string("\n")
+  }
+  sb.write_string(spaces(indent) + "}")
+  sb.to_string()
+}
+
+///|
+fn render_server_slots_record(
+  children : Array[TemplateNode],
+  indent : Int32,
+  scope_id : String?,
+  static_mode : Bool,
+) -> String {
+  let groups = group_children_by_slot(children)
+  let sb = StringBuilder::new()
+  sb.write_string("{\n")
+  for i, group in groups {
+    sb.write_string(spaces(indent + 2))
+    sb.write_string(group.name)
+    sb.write_string(": Some(fn() { ")
+    sb.write_string(
+      render_server_children(group.nodes, indent + 4, scope_id, static_mode),
+    )
+    sb.write_string(" })")
+    if i < groups.length() - 1 {
+      sb.write_string(",")
+    }
+    sb.write_string("\n")
+  }
+  sb.write_string(spaces(indent) + "}")
+  sb.to_string()
 }
 
 ///|
@@ -263,4 +554,11 @@ fn local_string_array_contains(values : Array[String], target : String) -> Bool 
     }
   }
   false
+}
+
+///|
+fn next_client_node_name(counter : Array[Int32]) -> String {
+  let current = counter[0]
+  counter[0] = current + 1
+  "n" + current.to_string()
 }

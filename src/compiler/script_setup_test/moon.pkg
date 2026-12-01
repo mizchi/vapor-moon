@@ -1,0 +1,6 @@
+import {
+  "ubugeeei/vapor_moon/src/compiler",
+  "ubugeeei/vapor_moon/src/compiler/test_support" @support,
+} for "test"
+
+supported_targets = "all"

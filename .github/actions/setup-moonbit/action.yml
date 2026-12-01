@@ -1,0 +1,154 @@
+name: Setup MoonBit
+description: Install the MoonBit toolchain and repository MoonBit dependencies.
+
+inputs:
+  version:
+    description: MoonBit installer version argument.
+    required: false
+    default: latest
+  expected-version:
+    description: Expected `moon version` CLI version. Leave empty to skip the version guard.
+    required: false
+    default: "0.1.20261126"
+  archive-sha256:
+    description: Expected SHA-256 for the MoonBit toolchain archive. Leave empty to skip archive checksum verification.
+    required: false
+    default: ""
+  core-sha256:
+    description: Expected SHA-256 for the MoonBit core archive. Leave empty to skip core checksum verification.
+    required: false
+    default: ""
+  patch-mooncakes:
+    description: Reapply the repository mooncakes patch after dependency install.
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    # Cache the MoonBit toolchain + core lib so CI doesn't re-download
+    # 100+ MB every run. Cache key is the resolved version + OS + arch —
+    # when the version env changes (or a new platform is added) the cache
+    # naturally invalidates.
+    - name: Cache MoonBit toolchain
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.moon/bin
+          ~/.moon/lib
+          ~/.moon/include
+        key: moonbit-${{ runner.os }}-${{ runner.arch }}-${{ inputs.expected-version }}-${{ inputs.version }}
+        restore-keys: |
+          moonbit-${{ runner.os }}-${{ runner.arch }}-${{ inputs.expected-version }}-
+
+    - name: Install MoonBit CLI
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Skip the full install if the cache restored a working toolchain
+        # matching the expected version. Saves ~30s per matrix leg.
+        if [[ -x "$HOME/.moon/bin/moon" ]]; then
+          actual_version="$($HOME/.moon/bin/moon version 2>/dev/null | sed -n 's/^moon \([^ ]*\).*/\1/p' || true)"
+          if [[ -n "${{ inputs.expected-version }}" && "$actual_version" == "${{ inputs.expected-version }}" && -d "$HOME/.moon/lib/core" ]]; then
+            echo "Cached MoonBit $actual_version is up to date — skipping install."
+            echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+            exit 0
+          fi
+        fi
+
+        target=""
+        case "$(uname -ms)" in
+          "Darwin arm64") target="darwin-aarch64" ;;
+          "Linux x86_64") target="linux-x86_64" ;;
+          "Linux aarch64") target="linux-aarch64" ;;
+          *) echo "Unsupported platform: $(uname -ms)" >&2; exit 1 ;;
+        esac
+
+        # Compute the SHA-256 of `file` and either verify it against
+        # `expected` (when set) or just surface it as a workflow notice
+        # so the matrix leg's logs can be used to pin a new platform's
+        # checksum (see #83 Phase 2 follow-up).
+        verify_sha256() {
+          local file="$1"
+          local expected="$2"
+          local actual
+          if command -v sha256sum >/dev/null 2>&1; then
+            actual="$(sha256sum "$file" | awk '{print $1}')"
+          else
+            actual="$(shasum -a 256 "$file" | awk '{print $1}')"
+          fi
+          echo "::notice file=action.yml,title=SHA-256::$(basename "$file")=$actual"
+          if [[ -z "$expected" ]]; then
+            return 0
+          fi
+          if [[ "$actual" != "$expected" ]]; then
+            echo "SHA-256 mismatch for $file: expected $expected, got $actual" >&2
+            exit 1
+          fi
+        }
+
+        version_uri="${{ inputs.version }}"
+        version_uri="${version_uri//+/%2B}"
+        moon_home="${MOON_HOME:-$HOME/.moon}"
+        bin_dir="$moon_home/bin"
+        lib_dir="$moon_home/lib"
+        tmp_dir="$(mktemp -d)"
+        trap 'rm -rf "$tmp_dir"' EXIT
+
+        moonbit_archive="$tmp_dir/moonbit.tar.gz"
+        core_archive="$tmp_dir/core.tar.gz"
+        curl --proto '=https' --tlsv1.2 -fsSL \
+          "https://cli.moonbitlang.com/binaries/$version_uri/moonbit-$target.tar.gz" \
+          -o "$moonbit_archive"
+        verify_sha256 "$moonbit_archive" "${{ inputs.archive-sha256 }}"
+
+        mkdir -p "$moon_home"
+        rm -rf "${moon_home:?}/lib" "${moon_home:?}/include"
+        tar xf "$moonbit_archive" --directory="$moon_home"
+
+        pushd "$bin_dir" >/dev/null
+        for tool in *; do
+          chmod +x "$tool"
+        done
+        chmod +x ./internal/tcc
+        popd >/dev/null
+
+        mkdir -p "$lib_dir"
+        curl --proto '=https' --tlsv1.2 -fsSL \
+          "https://cli.moonbitlang.com/cores/core-$version_uri.tar.gz" \
+          -o "$core_archive"
+        verify_sha256 "$core_archive" "${{ inputs.core-sha256 }}"
+        rm -rf "$lib_dir/core"
+        tar xf "$core_archive" --directory="$lib_dir"
+
+        PATH="$bin_dir:$PATH" "$bin_dir/moon" -C "$lib_dir/core" bundle --warn-list -a --all
+        PATH="$bin_dir:$PATH" "$bin_dir/moon" -C "$lib_dir/core" bundle --warn-list -a --target wasm-gc --quiet
+        echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+    - name: Show MoonBit version
+      shell: bash
+      run: |
+        set -euo pipefail
+        moon version
+        actual_version="$(moon version | sed -n 's/^moon \([^ ]*\).*/\1/p')"
+        if [[ -n "${{ inputs.expected-version }}" && "$actual_version" != "${{ inputs.expected-version }}" ]]; then
+          echo "Expected MoonBit ${{ inputs.expected-version }}, got $actual_version" >&2
+          exit 1
+        fi
+
+    - name: Update MoonBit registry index
+      shell: bash
+      run: moon update
+
+    - name: Resolve MoonBit dependencies
+      shell: bash
+      run: moon check --dry-run --no-mbti
+
+    - name: Verify MoonBit manifest unchanged
+      shell: bash
+      run: git diff --exit-code -- moon.mod moon.pkg
+
+    - name: Patch Mooncakes
+      if: ${{ inputs.patch-mooncakes == 'true' }}
+      shell: bash
+      run: bash scripts/patch_mooncakes.sh

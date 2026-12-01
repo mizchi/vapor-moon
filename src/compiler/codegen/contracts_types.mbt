@@ -171,7 +171,7 @@ fn render_noop_callback(field : MacroField) -> String {
 }
 
 ///|
-fn callback_param_names_from_count(count : Int) -> Array[String] {
+fn callback_param_names_from_count(count : Int32) -> Array[String] {
   let names : Array[String] = []
   for index in 0..<count {
     names.push("_arg" + index.to_string())
