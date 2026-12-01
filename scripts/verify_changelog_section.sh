@@ -42,7 +42,7 @@ if [ -n "$unreleased_body" ]; then
   exit 1
 fi
 
-if [ -n "${GITHUB_REF_NAME:-}" ]; then
+if [ "${GITHUB_REF_TYPE:-tag}" = "tag" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
   expected_tag="v${version}"
   if [ "${GITHUB_REF_NAME}" != "$expected_tag" ]; then
     echo "verify_changelog_section: GITHUB_REF_NAME='${GITHUB_REF_NAME}' does not match moon.mod version '${expected_tag}'." >&2
