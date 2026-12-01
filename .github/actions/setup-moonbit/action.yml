@@ -140,9 +140,9 @@ runs:
       shell: bash
       run: moon update
 
-    - name: Install MoonBit dependencies
+    - name: Resolve MoonBit dependencies
       shell: bash
-      run: moon install
+      run: moon tree
 
     - name: Verify MoonBit manifest unchanged
       shell: bash
