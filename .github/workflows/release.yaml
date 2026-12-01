@@ -11,9 +11,9 @@ permissions:
 
 env:
   MOONBIT_VERSION: latest
-  MOONBIT_EXPECTED_VERSION: "0.1.20260512"
-  MOONBIT_ARCHIVE_SHA256: "2c3a5af2020c9ceb3fe11e6457e647a215846d97d71c8e784b3d0a7c8cfc606b"
-  MOONBIT_CORE_SHA256: "c68ba56201bd8d99db442b6df599c2c217b0528edec7d6de6e871b6e589c502e"
+  MOONBIT_EXPECTED_VERSION: "0.1.20261126"
+  MOONBIT_ARCHIVE_SHA256: "113527a9037fe12e463e6ac1e7698116bf703730243096328e4ac7e2774307c0"
+  MOONBIT_CORE_SHA256: "a3f7d82f1195e28ad9aad7b9b8b4cbca490cbf8146b306a376ea3beba4173751"
   NODE_VERSION: "24"
 
 defaults:
@@ -43,7 +43,7 @@ jobs:
           archive-sha256: ${{ env.MOONBIT_ARCHIVE_SHA256 }}
           core-sha256: ${{ env.MOONBIT_CORE_SHA256 }}
       - name: Moon check
-        run: moon check --deny-warn --warn-list -deprecated_syntax-deprecated --target native 2> >(grep -v 'WARN Duplicate alias' >&2)
+        run: moon check --deny-warn --warn-list=-deprecated_syntax-deprecated --target native 2> >(grep -v 'WARN Duplicate alias' >&2)
       - name: Moon native smoke tests
         run: |
           moon test --target native src/cmd/vapor_moon
@@ -74,12 +74,12 @@ jobs:
       - name: Install VS Code extension dependencies
         run: npm ci --ignore-scripts
         working-directory: editors/vscode
-      - name: Verify version tracks moon.mod.json
+      - name: Verify version tracks moon.mod
         run: |
-          mod_version="$(grep -m1 '"version"' moon.mod.json | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
+          mod_version="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/p' moon.mod)"
           ext_version="$(node -p "require('./editors/vscode/package.json').version")"
           if [ "$mod_version" != "$ext_version" ]; then
-            echo "moon.mod.json version $mod_version differs from VS Code extension version $ext_version" >&2
+            echo "moon.mod version $mod_version differs from VS Code extension version $ext_version" >&2
             exit 1
           fi
       - name: Package extension

@@ -135,7 +135,7 @@ pub fn show(
 /// Repeat rendering wrapper delegated to Luna.
 pub fn[T] for_each(
   items : () -> Array[T],
-  render_item : (T, Int) -> @luna_dom.DomNode,
+  render_item : (T, Int32) -> @luna_dom.DomNode,
 ) -> @luna_dom.DomNode {
   @luna_dom.for_each(items, render_item)
 }
@@ -144,7 +144,7 @@ pub fn[T] for_each(
 /// Short alias for `for_each`.
 pub fn[T] each(
   items : () -> Array[T],
-  render_item : (T, Int) -> @luna_dom.DomNode,
+  render_item : (T, Int32) -> @luna_dom.DomNode,
 ) -> @luna_dom.DomNode {
   for_each(items, render_item)
 }
@@ -182,7 +182,7 @@ pub fn attr_handler(handler : (@js.Any) -> Unit) -> @luna_dom.AttrValue {
 ///|
 extern "js" fn attach_event_modifiers(
   handler : (@js.Any) -> Unit,
-  modifiers : Array[String],
+  modifiers : FixedArray[String],
 ) -> (@js.Any) -> Unit =
   #| (handler, modifiers) => {
   #|   handler.__vaporMoonModifiers = modifiers.slice();
@@ -195,7 +195,9 @@ pub fn attr_handler_with_modifiers(
   handler : (@js.Any) -> Unit,
   modifiers : Array[String],
 ) -> @luna_dom.AttrValue {
-  @luna_dom.attr_handler(attach_event_modifiers(handler, modifiers))
+  @luna_dom.attr_handler(
+    attach_event_modifiers(handler, FixedArray::from_array(modifiers)),
+  )
 }
 
 ///|
@@ -240,7 +242,7 @@ pub fn dynStyle(getter : () -> String) -> @luna_dom.AttrValue {
 ///|
 extern "js" fn apply_select_multiple_selected(
   elem : @js.Any,
-  values : Array[String],
+  values : FixedArray[String],
 ) -> Unit =
   #| (elem, values) => {
   #|   const want = new Set(values);
@@ -254,7 +256,7 @@ extern "js" fn apply_select_multiple_selected(
 ///|
 extern "js" fn install_select_multiple_listener(
   elem : @js.Any,
-  setter : (Array[String]) -> Unit,
+  setter : (FixedArray[String]) -> Unit,
 ) -> Unit =
   #| (elem, setter) => {
   #|   const onChange = () => {
@@ -285,9 +287,11 @@ pub fn bind_select_multiple_model(
   getter : () -> Array[String],
   setter : (Array[String]) -> Unit,
 ) -> Unit {
-  install_select_multiple_listener(elem, setter)
+  install_select_multiple_listener(elem, fn(values) {
+    setter(Array::from_iter(values.iter()))
+  })
   let _ = @resource.render_effect(fn() {
-    apply_select_multiple_selected(elem, getter())
+    apply_select_multiple_selected(elem, FixedArray::from_array(getter()))
   })
 }
 

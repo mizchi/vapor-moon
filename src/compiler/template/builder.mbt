@@ -8,8 +8,8 @@
 fn visitor_on_text(
   visitor : TemplateTokenVisitor,
   source : String,
-  start : Int,
-  end_ : Int,
+  start : Int32,
+  end_ : Int32,
   has_content : Bool,
 ) -> Unit raise CompilerError {
   if !has_content {
@@ -41,7 +41,11 @@ fn visitor_on_start_tag(
   attrs : Array[ParsedTemplateAttr],
   self_closing : Bool,
 ) -> Unit raise CompilerError {
-  on_start_tag({ name: tag, attrs, self_closing }, visitor.roots, visitor.stack)
+  on_start_tag(
+    { name: tag, attrs, self_closing, },
+    visitor.roots,
+    visitor.stack,
+  )
 }
 
 ///|
@@ -64,7 +68,7 @@ fn on_start_tag(
   if tag.self_closing {
     append_node(Element(element), roots, stack)
   } else {
-    stack.push({ element, children: [] })
+    stack.push({ element, children: [], })
   }
 }
 
@@ -94,7 +98,7 @@ fn on_end_tag(
     }
     None =>
       append_node(
-        Element({ ..frame.element, children: frame.children }),
+        Element({ ..frame.element, children: frame.children, }),
         roots,
         stack,
       )
@@ -217,22 +221,22 @@ fn apply_structural_directive(
   match attr.name {
     "v-if" => {
       ensure_empty_expr_directive(state.if_expr, attr, tag)
-      Some({ ..state, if_expr: Some(expect_attr_value(attr, tag)) })
+      Some({ ..state, if_expr: Some(expect_attr_value(attr, tag)), })
     }
     "v-else-if" => {
       ensure_empty_expr_directive(state.else_if_expr, attr, tag)
-      Some({ ..state, else_if_expr: Some(expect_attr_value(attr, tag)) })
+      Some({ ..state, else_if_expr: Some(expect_attr_value(attr, tag)), })
     }
     "v-else" => {
       reject_unexpected_attr_value(attr, tag)
       if state.is_else {
         raise CompilerError::InvalidDirective("duplicate `v-else` on <\{tag}>")
       }
-      Some({ ..state, is_else: true })
+      Some({ ..state, is_else: true, })
     }
     "v-match" => {
       ensure_empty_expr_directive(state.match_expr, attr, tag)
-      Some({ ..state, match_expr: Some(expect_attr_value(attr, tag)) })
+      Some({ ..state, match_expr: Some(expect_attr_value(attr, tag)), })
     }
     "v-case" => Some(apply_case_directive(state, attr))
     "v-default" => {
@@ -247,7 +251,7 @@ fn apply_structural_directive(
           "duplicate `v-default` on <\{tag}>",
         )
       }
-      Some({ ..state, is_case_default: true })
+      Some({ ..state, is_case_default: true, })
     }
     "v-for" => {
       ensure_empty_expr_directive(
@@ -284,9 +288,9 @@ fn apply_case_directive(
   }
   let value = attr.value.trim().to_string()
   if value == "_" {
-    { ..state, is_case_default: true }
+    { ..state, is_case_default: true, }
   } else {
-    { ..state, case_pattern: Some(value) }
+    { ..state, case_pattern: Some(value), }
   }
 }
 
@@ -355,11 +359,11 @@ fn apply_element_meta_directive(
   match attr.name {
     "v-show" => {
       ensure_empty_expr_directive(state.show_expr, attr, tag)
-      Some({ ..state, show_expr: Some(expect_attr_value(attr, tag)) })
+      Some({ ..state, show_expr: Some(expect_attr_value(attr, tag)), })
     }
     "v-unsafe-html" => {
       ensure_empty_expr_directive(state.html_expr, attr, tag)
-      Some({ ..state, html_expr: Some(expect_attr_value(attr, tag)) })
+      Some({ ..state, html_expr: Some(expect_attr_value(attr, tag)), })
     }
     "is" if tag == "component" => {
       ensure_empty_expr_directive(state.component_name_expr, attr, tag)
@@ -372,14 +376,14 @@ fn apply_element_meta_directive(
     }
     ":is" | "v-bind:is" if tag == "component" => {
       ensure_empty_expr_directive(state.component_name_expr, attr, tag)
-      Some({ ..state, component_name_expr: Some(expect_attr_value(attr, tag)) })
+      Some({ ..state, component_name_expr: Some(expect_attr_value(attr, tag)), })
     }
     "v-once" => {
       reject_unexpected_attr_value(attr, tag)
       if state.once {
         raise CompilerError::InvalidDirective("duplicate `v-once` on <\{tag}>")
       }
-      Some({ ..state, once: true })
+      Some({ ..state, once: true, })
     }
     "key" => {
       ensure_empty_expr_directive(state.key_expr, attr, tag)
@@ -390,7 +394,7 @@ fn apply_element_meta_directive(
     }
     ":key" | "v-bind:key" => {
       ensure_empty_expr_directive(state.key_expr, attr, tag)
-      Some({ ..state, key_expr: Some(expect_attr_value(attr, tag)) })
+      Some({ ..state, key_expr: Some(expect_attr_value(attr, tag)), })
     }
     "ref" => {
       ensure_empty_expr_directive(state.ref_name, attr, tag)
@@ -421,7 +425,7 @@ fn apply_slot_directive(
 ) -> TemplateElementBuildState? raise CompilerError {
   if attr.name == "v-slot" {
     ensure_empty_expr_directive(state.slot_name, attr, state.tag)
-    return Some({ ..state, slot_name: Some("default") })
+    return Some({ ..state, slot_name: Some("default"), })
   }
   if attr.name.has_prefix("v-slot:") {
     ensure_empty_expr_directive(state.slot_name, attr, state.tag)
@@ -468,7 +472,7 @@ fn apply_model_or_normal_attr(
         state.tag,
       )
       validate_model_target(state.tag, state.is_component)
-      { ..state, model: Some(binding) }
+      { ..state, model: Some(binding), }
     }
     None => {
       let normalized = classify_template_attr(attr)
@@ -567,7 +571,7 @@ fn append_conditional_branch(
   let tag = element.tag
   let branch : ConditionalBranch = {
     condition: element.else_if_expr,
-    element: { ..element, else_if_expr: None, is_else: false },
+    element: { ..element, else_if_expr: None, is_else: false, },
   }
   if siblings.is_empty() {
     raise CompilerError::InvalidDirective(
@@ -583,7 +587,7 @@ fn append_conditional_branch(
     Element(prev) if prev.if_expr is Some(condition) => {
       let first_branch : ConditionalBranch = {
         condition: Some(condition),
-        element: { ..prev, if_expr: None },
+        element: { ..prev, if_expr: None, },
       }
       siblings[last_index] = Conditional([first_branch, branch])
     }
@@ -658,13 +662,13 @@ fn build_match_node(
           branches.push({
             pattern: "_",
             is_default: true,
-            element: { ..element, case_pattern: None, is_case_default: false },
+            element: { ..element, case_pattern: None, is_case_default: false, },
           })
         } else {
           branches.push({
             pattern: element.case_pattern.unwrap(),
             is_default: false,
-            element: { ..element, case_pattern: None, is_case_default: false },
+            element: { ..element, case_pattern: None, is_case_default: false, },
           })
         }
       }
@@ -683,7 +687,7 @@ fn build_match_node(
       "`v-match` on <\{tag}> has no `v-case` children",
     )
   }
-  { expr, branches }
+  { expr, branches, }
 }
 
 ///|
@@ -718,16 +722,16 @@ fn classify_template_attr(
       String::unsafe_substring(attr.name, start=1, end=attr.name.length()),
       attr.name,
     )
-    { kind: Event, name, value: attr.value, modifiers }
+    { kind: Event, name, value: attr.value, modifiers, }
   } else if attr.name.has_prefix("v-on:") {
     let (name, modifiers) = parse_event_attr(
       String::unsafe_substring(attr.name, start=5, end=attr.name.length()),
       attr.name,
     )
-    { kind: Event, name, value: attr.value, modifiers }
+    { kind: Event, name, value: attr.value, modifiers, }
   } else if attr.has_value {
-    { kind: Static, name: attr.name, value: attr.value, modifiers: [] }
+    { kind: Static, name: attr.name, value: attr.value, modifiers: [], }
   } else {
-    { kind: Boolean, name: attr.name, value: "true", modifiers: [] }
+    { kind: Boolean, name: attr.name, value: "true", modifiers: [], }
   }
 }

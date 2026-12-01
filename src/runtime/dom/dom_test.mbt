@@ -164,11 +164,11 @@ extern "js" fn dispatch_direct_event(
   #| }
 
 ///|
-extern "js" fn document_listener_count(doc : @js.Any, name : String) -> Int =
+extern "js" fn document_listener_count(doc : @js.Any, name : String) -> Int32 =
   #| (doc, name) => doc.listeners[name]?.length ?? 0
 
 ///|
-extern "js" fn element_listener_count(elem : @js.Any, name : String) -> Int =
+extern "js" fn element_listener_count(elem : @js.Any, name : String) -> Int32 =
   #| (elem, name) => elem.listeners[name]?.length ?? 0
 
 ///|
@@ -221,7 +221,7 @@ extern "js" fn node_prop_bool(node : @js.Any, name : String) -> Bool =
   #| (node, name) => Boolean(node?.[name])
 
 ///|
-extern "js" fn node_child_count(node : @js.Any) -> Int =
+extern "js" fn node_child_count(node : @js.Any) -> Int32 =
   #| (node) => node.children?.length ?? 0
 
 ///|
@@ -234,7 +234,7 @@ extern "js" fn register_fake_target(
   #| }
 
 ///|
-extern "js" fn node_child_text(node : @js.Any, index : Int) -> String =
+extern "js" fn node_child_text(node : @js.Any, index : Int32) -> String =
   #| (node, index) => String(node.children?.[index]?.textContent ?? "")
 
 ///|
@@ -244,15 +244,19 @@ test "delegated handlers bubble through parent chain with currentTarget" {
   let child = fake_element(doc, "child", Some(parent.as_any()))
   let targets : Array[String] = []
 
-  apply_attr(
+  @dom.apply_attr(
     child,
     "click",
-    attr_handler(fn(event) { targets.push(event_current_target_label(event)) }),
+    @dom.attr_handler(fn(event) {
+      targets.push(event_current_target_label(event))
+    }),
   )
-  apply_attr(
+  @dom.apply_attr(
     parent,
     "click",
-    attr_handler(fn(event) { targets.push(event_current_target_label(event)) }),
+    @dom.attr_handler(fn(event) {
+      targets.push(event_current_target_label(event))
+    }),
   )
 
   assert_eq(document_listener_count(doc, "click"), 1)
@@ -271,18 +275,20 @@ test "delegated handlers respect stopPropagation" {
   let child = fake_element(doc, "child", Some(parent.as_any()))
   let targets : Array[String] = []
 
-  apply_attr(
+  @dom.apply_attr(
     child,
     "click",
-    attr_handler(fn(event) {
+    @dom.attr_handler(fn(event) {
       targets.push(event_current_target_label(event))
       stop_event(event)
     }),
   )
-  apply_attr(
+  @dom.apply_attr(
     parent,
     "click",
-    attr_handler(fn(event) { targets.push(event_current_target_label(event)) }),
+    @dom.attr_handler(fn(event) {
+      targets.push(event_current_target_label(event))
+    }),
   )
 
   dispatch_delegated_event(doc, "click", child.as_any())
@@ -295,7 +301,7 @@ test "non bubbling events stay on direct listeners" {
   let doc = fake_document()
   let elem = fake_element(doc, "hover", None)
 
-  apply_attr(elem, "mouseenter", attr_handler(fn(_event) { () }))
+  @dom.apply_attr(elem, "mouseenter", @dom.attr_handler(fn(_event) { () }))
 
   assert_eq(document_listener_count(doc, "mouseenter"), 0)
   assert_eq(element_listener_count(elem.as_any(), "mouseenter"), 1)
@@ -313,14 +319,14 @@ test "template refs resolve per TemplateRef instance" {
     "shared",
   )
 
-  bind_template_ref(first_ref, first_target.as_any())
-  bind_template_ref(second_ref, second_target.as_any())
+  @dom.bind_template_ref(first_ref, first_target.as_any())
+  @dom.bind_template_ref(second_ref, second_target.as_any())
 
-  let first = match resolve_template_ref(first_ref) {
+  let first = match @dom.resolve_template_ref(first_ref) {
     Some(target) => target
     None => panic()
   }
-  let second = match resolve_template_ref(second_ref) {
+  let second = match @dom.resolve_template_ref(second_ref) {
     Some(target) => target
     None => panic()
   }
@@ -335,9 +341,9 @@ test "template refs still fall back to name lookup" {
   let target = fake_element(doc, "legacy", None)
   let ref_ : @vm.TemplateRef[@js_dom.Element] = @vm.use_template_ref("legacy")
 
-  bind_template_ref_name("legacy", target.as_any())
+  @dom.bind_template_ref_name("legacy", target.as_any())
 
-  let resolved = match resolve_template_ref(ref_) {
+  let resolved = match @dom.resolve_template_ref(ref_) {
     Some(target) => target
     None => panic()
   }
@@ -353,10 +359,10 @@ test "event modifiers can stop propagation and prevent default" {
   let targets : Array[String] = []
   let prevented : Array[Bool] = []
 
-  apply_attr(
+  @dom.apply_attr(
     child,
     "click",
-    attr_handler_with_modifiers(
+    @dom.attr_handler_with_modifiers(
       fn(event) {
         targets.push(event_current_target_label(event))
         prevented.push(event_default_prevented(event))
@@ -364,10 +370,12 @@ test "event modifiers can stop propagation and prevent default" {
       ["prevent", "stop"],
     ),
   )
-  apply_attr(
+  @dom.apply_attr(
     parent,
     "click",
-    attr_handler(fn(event) { targets.push(event_current_target_label(event)) }),
+    @dom.attr_handler(fn(event) {
+      targets.push(event_current_target_label(event))
+    }),
   )
 
   dispatch_delegated_event(doc, "click", child.as_any())
@@ -383,10 +391,10 @@ test "self modifier only fires on the bound element" {
   let child = fake_element(doc, "child", Some(parent.as_any()))
   let targets : Array[String] = []
 
-  apply_attr(
+  @dom.apply_attr(
     parent,
     "click",
-    attr_handler_with_modifiers(
+    @dom.attr_handler_with_modifiers(
       fn(event) { targets.push(event_current_target_label(event)) },
       ["self"],
     ),
@@ -402,12 +410,12 @@ test "self modifier only fires on the bound element" {
 test "listener option modifiers bind direct listeners" {
   let doc = fake_document()
   let elem = fake_element(doc, "button", None)
-  let calls : Array[Int] = []
+  let calls : Array[Int32] = []
 
-  apply_attr(
+  @dom.apply_attr(
     elem,
     "click",
-    attr_handler_with_modifiers(fn(_event) { calls.push(1) }, [
+    @dom.attr_handler_with_modifiers(fn(_event) { calls.push(1) }, [
       "capture", "once", "passive",
     ]),
   )
@@ -427,11 +435,11 @@ test "listener option modifiers bind direct listeners" {
 ///|
 test "component dom meta renders wrapper attrs and children" {
   install_fake_dom()
-  let node = component_dom_meta(
+  let node = @dom.component_dom_meta(
     "Panel",
     [("title", fn() { "hello" })],
-    [text("slot")],
-    [("data-extra", attr_static("yes"))],
+    [@dom.text("slot")],
+    [("data-extra", @dom.attr_static("yes"))],
   )
   let elem = node.to_dom()
 
@@ -446,12 +454,12 @@ test "component dom meta renders wrapper attrs and children" {
 ///|
 test "island dom meta renders hydration metadata and children" {
   install_fake_dom()
-  let node = island_dom_meta(
+  let node = @dom.island_dom_meta(
     "Hero Banner",
     @vm.HydrationMode::Media("(max-width: 768px)"),
     [("count", fn() { "2" })],
-    [text("fallback")],
-    [("data-extra", attr_static("yes"))],
+    [@dom.text("fallback")],
+    [("data-extra", @dom.attr_static("yes"))],
   )
   let elem = node.to_dom()
 
@@ -473,10 +481,10 @@ test "island dom meta renders hydration metadata and children" {
 ///|
 test "teleport moves children into target when it exists" {
   install_fake_dom()
-  let target = element("aside")
+  let target = @dom.element("aside")
   register_fake_target("#modal", target.as_any())
 
-  let node = teleport("#modal", [text("modal")])
+  let node = @dom.teleport("#modal", [@dom.text("modal")])
   let placeholder = node.to_dom()
 
   assert_eq(node_tag(placeholder.as_any()), "#fragment")
@@ -488,7 +496,7 @@ test "teleport moves children into target when it exists" {
 ///|
 test "teleport keeps children in fragment when target is missing" {
   install_fake_dom()
-  let node = teleport("#missing", [text("fallback")])
+  let node = @dom.teleport("#missing", [@dom.text("fallback")])
   let placeholder = node.to_dom()
 
   assert_eq(node_tag(placeholder.as_any()), "#fragment")
@@ -499,7 +507,7 @@ test "teleport keeps children in fragment when target is missing" {
 ///|
 test "transition renders metadata shell" {
   install_fake_dom()
-  let node = transition("Transition", "fade", [text("content")])
+  let node = @dom.transition("Transition", "fade", [@dom.text("content")])
   let elem = node.to_dom()
 
   assert_eq(node_tag(elem.as_any()), "vm-transition")
@@ -511,18 +519,18 @@ test "transition renders metadata shell" {
 ///|
 test "apply_attr handles special attribute names and refs" {
   install_fake_dom()
-  let elem = element("input")
+  let elem = @dom.element("input")
   let refs : Array[String] = []
 
-  apply_attr(elem, "class", attr_static("field"))
-  apply_attr(elem, "value", attr_static("hello"))
-  apply_attr(elem, "checked", attr_static("true"))
-  apply_attr(elem, "disabled", attr_static("true"))
-  apply_attr(elem, "__innerHTML", attr_static("<b>ok</b>"))
-  apply_attr(
+  @dom.apply_attr(elem, "class", @dom.attr_static("field"))
+  @dom.apply_attr(elem, "value", @dom.attr_static("hello"))
+  @dom.apply_attr(elem, "checked", @dom.attr_static("true"))
+  @dom.apply_attr(elem, "disabled", @dom.attr_static("true"))
+  @dom.apply_attr(elem, "__innerHTML", @dom.attr_static("<b>ok</b>"))
+  @dom.apply_attr(
     elem,
     "__ref",
-    attr_handler(fn(target) { refs.push(node_tag(target)) }),
+    @dom.attr_handler(fn(target) { refs.push(node_tag(target)) }),
   )
 
   assert_eq(node_attr(elem.as_any(), "class"), "field")
@@ -532,8 +540,8 @@ test "apply_attr handles special attribute names and refs" {
   assert_eq(node_prop_string(elem.as_any(), "innerHTML"), "<b>ok</b>")
   assert_eq(refs, ["input"])
 
-  apply_attr(elem, "disabled", attr_static("false"))
-  apply_attr(elem, "checked", attr_static("false"))
+  @dom.apply_attr(elem, "disabled", @dom.attr_static("false"))
+  @dom.apply_attr(elem, "checked", @dom.attr_static("false"))
 
   assert_false(node_has_attr(elem.as_any(), "disabled"))
   assert_false(node_prop_bool(elem.as_any(), "checked"))

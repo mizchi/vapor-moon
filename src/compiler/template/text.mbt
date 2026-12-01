@@ -1,5 +1,5 @@
 ///|
-fn find_interpolation_close(source : String, start : Int) -> Int? {
+fn find_interpolation_close(source : String, start : Int32) -> Int32? {
   let chars = source.to_array()
   let mut cursor = start + 2
   let mut paren_depth = 0
@@ -45,7 +45,7 @@ fn find_interpolation_close(source : String, start : Int) -> Int? {
 ///|
 fn starts_template_multiline_string_line(
   chars : Array[Char],
-  start : Int,
+  start : Int32,
 ) -> Bool {
   if !(start + 1 < chars.length() &&
     chars[start] == '#' &&
@@ -68,7 +68,10 @@ fn starts_template_multiline_string_line(
 }
 
 ///|
-fn skip_template_multiline_string_line(chars : Array[Char], start : Int) -> Int {
+fn skip_template_multiline_string_line(
+  chars : Array[Char],
+  start : Int32,
+) -> Int32 {
   let mut cursor = start + 2
   while cursor < chars.length() {
     if chars[cursor] == '\n' {
@@ -80,7 +83,7 @@ fn skip_template_multiline_string_line(chars : Array[Char], start : Int) -> Int 
 }
 
 ///|
-fn skip_template_line_comment(chars : Array[Char], start : Int) -> Int {
+fn skip_template_line_comment(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start + 2
   while cursor < chars.length() {
     if chars[cursor] == '\n' {
@@ -92,7 +95,7 @@ fn skip_template_line_comment(chars : Array[Char], start : Int) -> Int {
 }
 
 ///|
-fn skip_template_block_comment(chars : Array[Char], start : Int) -> Int {
+fn skip_template_block_comment(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start + 2
   while cursor + 1 < chars.length() {
     if chars[cursor] == '*' && chars[cursor + 1] == '/' {
@@ -104,7 +107,11 @@ fn skip_template_block_comment(chars : Array[Char], start : Int) -> Int {
 }
 
 ///|
-fn skip_template_quoted(chars : Array[Char], start : Int, marker : Char) -> Int {
+fn skip_template_quoted(
+  chars : Array[Char],
+  start : Int32,
+  marker : Char,
+) -> Int32 {
   let mut cursor = start + 1
   while cursor < chars.length() {
     if chars[cursor] == '\\' {
@@ -122,10 +129,10 @@ fn skip_template_quoted(chars : Array[Char], start : Int, marker : Char) -> Int 
 ///|
 fn update_interpolation_depths(
   current : Char,
-  paren_depth : Int,
-  bracket_depth : Int,
-  brace_depth : Int,
-) -> (Int, Int, Int) {
+  paren_depth : Int32,
+  bracket_depth : Int32,
+  brace_depth : Int32,
+) -> (Int32, Int32, Int32) {
   match current {
     '(' => (paren_depth + 1, bracket_depth, brace_depth)
     ')' =>
@@ -165,7 +172,7 @@ fn update_interpolation_depths(
 }
 
 ///|
-fn starts_with(chars : Array[Char], start : Int, expected : String) -> Bool {
+fn starts_with(chars : Array[Char], start : Int32, expected : String) -> Bool {
   if start + expected.length() > chars.length() {
     return false
   }
@@ -209,8 +216,8 @@ fn decode_html_entities(source : String) -> String {
 fn try_decode_html_entity(
   source : String,
   chars : Array[Char],
-  start : Int,
-) -> (Char, Int)? {
+  start : Int32,
+) -> (Char, Int32)? {
   if start + 2 >= chars.length() || chars[start] != '&' {
     return None
   }
@@ -237,7 +244,7 @@ fn try_decode_html_entity(
       return None
     }
     match parse_html_entity_codepoint(chars, digits_start, cursor, is_hex) {
-      Some(codepoint) => Some((Int::unsafe_to_char(codepoint), cursor + 1))
+      Some(codepoint) => Some((Int32::unsafe_to_char(codepoint), cursor + 1))
       None => None
     }
   } else {
@@ -273,10 +280,10 @@ fn is_html_entity_digit(c : Char, is_hex : Bool) -> Bool {
 ///|
 fn parse_html_entity_codepoint(
   chars : Array[Char],
-  start : Int,
-  end_ : Int,
+  start : Int32,
+  end_ : Int32,
   is_hex : Bool,
-) -> Int? {
+) -> Int32? {
   let base = if is_hex { 16 } else { 10 }
   let mut value = 0
   for index in start..<end_ {
@@ -297,7 +304,7 @@ fn parse_html_entity_codepoint(
 }
 
 ///|
-fn html_entity_digit_value(c : Char, is_hex : Bool) -> Int? {
+fn html_entity_digit_value(c : Char, is_hex : Bool) -> Int32? {
   if c >= '0' && c <= '9' {
     return Some(c.to_int() - '0'.to_int())
   }
@@ -314,39 +321,39 @@ fn html_entity_digit_value(c : Char, is_hex : Bool) -> Int? {
 }
 
 ///|
-fn is_valid_html_entity_codepoint(value : Int) -> Bool {
+fn is_valid_html_entity_codepoint(value : Int32) -> Bool {
   value > 0 && value <= 0x10FFFF && !(value >= 0xD800 && value <= 0xDFFF)
 }
 
 ///|
 fn named_html_entity(name : String) -> Char? {
   match name {
-    "amp" => Some(Int::unsafe_to_char(38))
-    "lt" => Some(Int::unsafe_to_char(60))
-    "gt" => Some(Int::unsafe_to_char(62))
-    "quot" => Some(Int::unsafe_to_char(34))
-    "apos" => Some(Int::unsafe_to_char(39))
-    "nbsp" => Some(Int::unsafe_to_char(160))
-    "copy" => Some(Int::unsafe_to_char(169))
-    "reg" => Some(Int::unsafe_to_char(174))
-    "trade" => Some(Int::unsafe_to_char(8482))
-    "ndash" => Some(Int::unsafe_to_char(8211))
-    "mdash" => Some(Int::unsafe_to_char(8212))
-    "hellip" => Some(Int::unsafe_to_char(8230))
-    "middot" => Some(Int::unsafe_to_char(183))
-    "bull" => Some(Int::unsafe_to_char(8226))
-    "laquo" => Some(Int::unsafe_to_char(171))
-    "raquo" => Some(Int::unsafe_to_char(187))
-    "lsquo" => Some(Int::unsafe_to_char(8216))
-    "rsquo" => Some(Int::unsafe_to_char(8217))
-    "ldquo" => Some(Int::unsafe_to_char(8220))
-    "rdquo" => Some(Int::unsafe_to_char(8221))
+    "amp" => Some(Int32::unsafe_to_char(38))
+    "lt" => Some(Int32::unsafe_to_char(60))
+    "gt" => Some(Int32::unsafe_to_char(62))
+    "quot" => Some(Int32::unsafe_to_char(34))
+    "apos" => Some(Int32::unsafe_to_char(39))
+    "nbsp" => Some(Int32::unsafe_to_char(160))
+    "copy" => Some(Int32::unsafe_to_char(169))
+    "reg" => Some(Int32::unsafe_to_char(174))
+    "trade" => Some(Int32::unsafe_to_char(8482))
+    "ndash" => Some(Int32::unsafe_to_char(8211))
+    "mdash" => Some(Int32::unsafe_to_char(8212))
+    "hellip" => Some(Int32::unsafe_to_char(8230))
+    "middot" => Some(Int32::unsafe_to_char(183))
+    "bull" => Some(Int32::unsafe_to_char(8226))
+    "laquo" => Some(Int32::unsafe_to_char(171))
+    "raquo" => Some(Int32::unsafe_to_char(187))
+    "lsquo" => Some(Int32::unsafe_to_char(8216))
+    "rsquo" => Some(Int32::unsafe_to_char(8217))
+    "ldquo" => Some(Int32::unsafe_to_char(8220))
+    "rdquo" => Some(Int32::unsafe_to_char(8221))
     _ => None
   }
 }
 
 ///|
-fn skip_html_comment(chars : Array[Char], start : Int) -> Int? {
+fn skip_html_comment(chars : Array[Char], start : Int32) -> Int32? {
   let mut cursor = start + 4
   while cursor + 2 < chars.length() {
     if chars[cursor] == '-' &&

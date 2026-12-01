@@ -1,7 +1,7 @@
 ///|
 fn compile(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> @compiler.CompileOutput raise @compiler.CompilerError {
   @support.compile(source, filename~)
 }

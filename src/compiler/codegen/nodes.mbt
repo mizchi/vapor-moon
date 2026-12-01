@@ -1,9 +1,9 @@
 ///|
 fn render_client_nodes(
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
 ) -> String {
   if nodes.length() == 1 {
     indent_block(
@@ -21,7 +21,7 @@ fn render_client_nodes(
 ///|
 fn render_server_nodes(
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
 ) -> String {
   if nodes.length() == 1 {
@@ -35,9 +35,9 @@ fn render_server_nodes(
 ///|
 fn render_client_node(
   node : TemplateNode,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   match node {
@@ -73,9 +73,9 @@ fn render_client_node(
 ///|
 fn render_client_match(
   node : MatchNode,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   let sb = StringBuilder::new()
@@ -99,9 +99,9 @@ fn render_client_match(
 ///|
 fn render_client_conditional(
   branches : Array[ConditionalBranch],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   let sb = StringBuilder::new()
@@ -132,9 +132,9 @@ fn render_client_conditional(
 fn render_client_append_statements(
   target_expr : String,
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> Array[String] {
   let statements : Array[String] = []
@@ -153,8 +153,8 @@ fn render_client_append_statements(
 ///|
 fn render_client_dynamic_text(
   expr : String,
-  indent : Int,
-  node_counter : Array[Int],
+  indent : Int32,
+  node_counter : Array[Int32],
 ) -> String {
   let node_name = next_client_node_name(node_counter)
   let statements : Array[String] = [
@@ -168,7 +168,7 @@ fn render_client_dynamic_text(
 ///|
 fn render_server_node(
   node : TemplateNode,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -198,7 +198,7 @@ fn render_server_node(
 ///|
 fn render_server_match(
   node : MatchNode,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -222,7 +222,7 @@ fn render_server_match(
 ///|
 fn render_server_conditional(
   branches : Array[ConditionalBranch],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {

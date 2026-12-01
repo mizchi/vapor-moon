@@ -1,9 +1,9 @@
 ///|
 fn find_template_block_close(
   chars : Array[Char],
-  start : Int,
+  start : Int32,
   filename : String,
-) -> Int? raise CompilerError {
+) -> Int32? raise CompilerError {
   let mut cursor = start
   let mut nested_template_depth = 0
   while cursor < chars.length() {
@@ -40,9 +40,9 @@ fn find_raw_block_close(
   source : String,
   chars : Array[Char],
   tag : String,
-  start : Int,
+  start : Int32,
   line_comments : Bool,
-) -> Int? {
+) -> Int32? {
   let close_tag = "</" + tag + ">"
   let mut cursor = start
   let mut quote : Char? = None
@@ -80,7 +80,7 @@ fn find_raw_block_close(
 }
 
 ///|
-fn starts_raw_multiline_string_line(chars : Array[Char], start : Int) -> Bool {
+fn starts_raw_multiline_string_line(chars : Array[Char], start : Int32) -> Bool {
   if !(start + 1 < chars.length() &&
     chars[start] == '#' &&
     chars[start + 1] == '|') {
@@ -102,7 +102,7 @@ fn starts_raw_multiline_string_line(chars : Array[Char], start : Int) -> Bool {
 }
 
 ///|
-fn skip_raw_multiline_string_line(chars : Array[Char], start : Int) -> Int {
+fn skip_raw_multiline_string_line(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start + 2
   while cursor < chars.length() {
     if chars[cursor] == '\n' {
@@ -116,9 +116,9 @@ fn skip_raw_multiline_string_line(chars : Array[Char], start : Int) -> Int {
 ///|
 fn skip_html_comment(
   chars : Array[Char],
-  start : Int,
+  start : Int32,
   filename : String,
-) -> Int raise CompilerError {
+) -> Int32 raise CompilerError {
   let mut cursor = start + 4
   while cursor + 2 < chars.length() {
     if chars[cursor] == '-' &&
@@ -134,8 +134,8 @@ fn skip_html_comment(
 ///|
 fn read_nested_tag(
   chars : Array[Char],
-  start : Int,
-) -> (String, Int, Bool, Bool)? {
+  start : Int32,
+) -> (String, Int32, Bool, Bool)? {
   if chars[start] != '<' {
     return None
   }
@@ -189,7 +189,7 @@ fn read_nested_tag(
 }
 
 ///|
-fn is_nested_self_closing_marker(chars : Array[Char], start : Int) -> Bool {
+fn is_nested_self_closing_marker(chars : Array[Char], start : Int32) -> Bool {
   let mut cursor = start + 1
   while cursor < chars.length() && is_block_space(chars[cursor]) {
     cursor += 1
@@ -200,8 +200,8 @@ fn is_nested_self_closing_marker(chars : Array[Char], start : Int) -> Bool {
 ///|
 fn chars_to_lower_string(
   chars : Array[Char],
-  start : Int,
-  end_ : Int,
+  start : Int32,
+  end_ : Int32,
 ) -> String {
   let sb = StringBuilder::new()
   let mut cursor = start
@@ -213,7 +213,11 @@ fn chars_to_lower_string(
 }
 
 ///|
-fn starts_with_source(source : String, start : Int, expected : String) -> Bool {
+fn starts_with_source(
+  source : String,
+  start : Int32,
+  expected : String,
+) -> Bool {
   if start + expected.length() > source.length() {
     return false
   }
@@ -228,7 +232,7 @@ fn starts_with_source(source : String, start : Int, expected : String) -> Bool {
 ///|
 fn starts_with_chars(
   chars : Array[Char],
-  start : Int,
+  start : Int32,
   expected : String,
 ) -> Bool {
   if start + expected.length() > chars.length() {
@@ -243,7 +247,7 @@ fn starts_with_chars(
 }
 
 ///|
-fn skip_line_comment(chars : Array[Char], start : Int) -> Int {
+fn skip_line_comment(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start + 2
   while cursor < chars.length() {
     if chars[cursor] == '\n' {
@@ -255,7 +259,7 @@ fn skip_line_comment(chars : Array[Char], start : Int) -> Int {
 }
 
 ///|
-fn skip_block_comment(chars : Array[Char], start : Int) -> Int {
+fn skip_block_comment(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start + 2
   while cursor + 1 < chars.length() {
     if chars[cursor] == '*' && chars[cursor + 1] == '/' {

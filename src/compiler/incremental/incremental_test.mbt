@@ -43,7 +43,7 @@ fn scoped_style_source() -> String {
 
 ///|
 test "incremental compile matches direct compile" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let source = basic_source()
   let filename = "Test.mbtv"
   ic.set_source(filename, source) |> ignore
@@ -56,7 +56,7 @@ test "incremental compile matches direct compile" {
 
 ///|
 test "second compile with same source uses cache" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let source = basic_source()
   let filename = "Cache.mbtv"
   ic.set_source(filename, source) |> ignore
@@ -73,7 +73,7 @@ test "second compile with same source uses cache" {
 
 ///|
 test "changing source invalidates cache" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let filename = "Change.mbtv"
   ic.set_source(filename, basic_source()) |> ignore
   let output1 = ic.compile(filename) catch { _ => panic() }
@@ -85,7 +85,7 @@ test "changing source invalidates cache" {
 
 ///|
 test "reverting source reuses cached result via backdate" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let filename = "Revert.mbtv"
   ic.set_source(filename, basic_source()) |> ignore
   let output1 = ic.compile(filename) catch { _ => panic() }
@@ -100,7 +100,7 @@ test "reverting source reuses cached result via backdate" {
 
 ///|
 test "multiple files are independently cached" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   ic.set_source("A.mbtv", basic_source()) |> ignore
   ic.set_source("B.mbtv", basic_source_v2()) |> ignore
   let out_a = ic.compile("A.mbtv") catch { _ => panic() }
@@ -116,7 +116,7 @@ test "multiple files are independently cached" {
 
 ///|
 test "error results are returned correctly" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   ic.set_source("Bad.mbtv", "<div>no template block</div>") |> ignore
   let result = Ok(ic.compile("Bad.mbtv")) catch { err => Err(err) }
   assert_true(result is Err(_))
@@ -124,7 +124,7 @@ test "error results are returned correctly" {
 
 ///|
 test "get_sfc returns parsed document" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   ic.set_source("Sfc.mbtv", basic_source()) |> ignore
   let doc = ic.get_sfc("Sfc.mbtv") catch { _ => panic() }
   assert_true(doc.template.length() > 0)
@@ -132,7 +132,7 @@ test "get_sfc returns parsed document" {
 
 ///|
 test "get_template returns parsed nodes" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   ic.set_source("Tpl.mbtv", basic_source()) |> ignore
   let nodes = ic.get_template("Tpl.mbtv") catch { _ => panic() }
   assert_true(nodes.length() > 0)
@@ -140,7 +140,7 @@ test "get_template returns parsed nodes" {
 
 ///|
 test "get_css returns css output" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   ic.set_source("Style.mbtv", scoped_style_source()) |> ignore
   let css = ic.get_css("Style.mbtv") catch { _ => panic() }
   assert_true(css.length() > 0)
@@ -149,7 +149,7 @@ test "get_css returns css output" {
 
 ///|
 test "file not found raises error" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let result = Ok(ic.compile("NotFound.mbtv")) catch { err => Err(err) }
   assert_true(result is Err(_))
 }

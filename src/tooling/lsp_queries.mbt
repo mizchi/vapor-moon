@@ -17,7 +17,7 @@ priv enum ToolingReferenceTarget {
 /// Compute diagnostics for a document without spinning up the JSON-RPC server.
 pub fn diagnostics(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> Array[ToolingDiagnostic] {
   build_tooling_index(source, filename).diagnostics
 }
@@ -26,9 +26,9 @@ pub fn diagnostics(
 /// Resolve hover contents at a UTF-16 line/character position.
 pub fn hover_at(
   source : String,
-  line : Int,
-  character : Int,
-  filename? : String = "Component.mbtv",
+  line : Int32,
+  character : Int32,
+  filename~ : String = "Component.mbtv",
 ) -> ToolingHover? {
   ToolingQuery::new(source, filename).hover(line, character)
 }
@@ -37,9 +37,9 @@ pub fn hover_at(
 /// Resolve the definition target for the token at the given UTF-16 position.
 pub fn definition_at(
   source : String,
-  line : Int,
-  character : Int,
-  filename? : String = "Component.mbtv",
+  line : Int32,
+  character : Int32,
+  filename~ : String = "Component.mbtv",
 ) -> ToolingDefinition? {
   ToolingQuery::new(source, filename).definition(line, character)
 }
@@ -48,9 +48,9 @@ pub fn definition_at(
 /// Compute completion items using template-ref, member, and general directive contexts.
 pub fn complete_at(
   source : String,
-  line : Int,
-  character : Int,
-  filename? : String = "Component.mbtv",
+  line : Int32,
+  character : Int32,
+  filename~ : String = "Component.mbtv",
 ) -> Array[ToolingCompletionItem] {
   ToolingQuery::new(source, filename).complete(line, character)
 }
@@ -59,10 +59,10 @@ pub fn complete_at(
 /// Resolve all references for the token at the given UTF-16 position.
 pub fn references_at(
   source : String,
-  line : Int,
-  character : Int,
-  include_declaration? : Bool = true,
-  filename? : String = "Component.mbtv",
+  line : Int32,
+  character : Int32,
+  include_declaration~ : Bool = true,
+  filename~ : String = "Component.mbtv",
 ) -> Array[ToolingLocation] {
   ToolingQuery::new(source, filename).references(
     line, character, include_declaration,
@@ -72,21 +72,21 @@ pub fn references_at(
 ///|
 /// Build a reusable query context for one source document.
 fn ToolingQuery::new(source : String, filename : String) -> ToolingQuery {
-  { index: build_tooling_index(source, filename) }
+  { index: build_tooling_index(source, filename), }
 }
 
 ///|
 /// Resolve hover contents at a UTF-16 line/character position.
 fn ToolingQuery::hover(
   self : ToolingQuery,
-  line : Int,
-  character : Int,
+  line : Int32,
+  character : Int32,
 ) -> ToolingHover? {
   let document = self.index.document
   let offset = document.position_to_offset(line, character)
   match self.find_hover_target(offset) {
     Some((contents, span)) =>
-      Some({ contents, location: document.location_from_span(span) })
+      Some({ contents, location: document.location_from_span(span), })
     None => None
   }
 }
@@ -95,14 +95,14 @@ fn ToolingQuery::hover(
 /// Resolve the definition target for the token at the given UTF-16 position.
 fn ToolingQuery::definition(
   self : ToolingQuery,
-  line : Int,
-  character : Int,
+  line : Int32,
+  character : Int32,
 ) -> ToolingDefinition? {
   let document = self.index.document
   let offset = document.position_to_offset(line, character)
   match self.find_definition_target(offset) {
     Some((name, span)) =>
-      Some({ name, location: document.location_from_span(span) })
+      Some({ name, location: document.location_from_span(span), })
     None => None
   }
 }
@@ -111,8 +111,8 @@ fn ToolingQuery::definition(
 /// Compute completion items using template-ref, member, and general directive contexts.
 fn ToolingQuery::complete(
   self : ToolingQuery,
-  line : Int,
-  character : Int,
+  line : Int32,
+  character : Int32,
 ) -> Array[ToolingCompletionItem] {
   let offset = self.index.document.position_to_offset(line, character)
   match self.resolved_template_ref_completion_items(offset) {
@@ -129,8 +129,8 @@ fn ToolingQuery::complete(
 /// Resolve all references for the token at the given UTF-16 position.
 fn ToolingQuery::references(
   self : ToolingQuery,
-  line : Int,
-  character : Int,
+  line : Int32,
+  character : Int32,
   include_declaration : Bool,
 ) -> Array[ToolingLocation] {
   let offset = self.index.document.position_to_offset(line, character)
@@ -144,7 +144,7 @@ fn ToolingQuery::references(
 /// Complete members on `resolve_template_ref(ref).member` expressions.
 fn ToolingQuery::resolved_template_ref_completion_items(
   self : ToolingQuery,
-  offset : Int,
+  offset : Int32,
 ) -> Array[ToolingCompletionItem]? {
   let context = self.resolved_template_ref_completion_context(offset)
   match context {
@@ -178,7 +178,7 @@ fn ToolingQuery::resolved_template_ref_completion_items(
 /// Detect the completion context for `resolve_template_ref(binding).prefix`.
 fn ToolingQuery::resolved_template_ref_completion_context(
   self : ToolingQuery,
-  offset : Int,
+  offset : Int32,
 ) -> (String, String)? {
   let document = self.index.document
   let chars = document.chars
@@ -241,7 +241,7 @@ fn ToolingQuery::resolved_template_ref_completion_context(
 /// Find the best hover payload for a source offset.
 fn ToolingQuery::find_hover_target(
   self : ToolingQuery,
-  offset : Int,
+  offset : Int32,
 ) -> (String, @compiler.SourceSpan)? {
   for entry in self.index.members {
     if contains_offset(entry.span, offset) {
@@ -287,7 +287,7 @@ fn ToolingQuery::find_hover_target(
 /// Resolve the declaration span referenced by a source offset.
 fn ToolingQuery::find_definition_target(
   self : ToolingQuery,
-  offset : Int,
+  offset : Int32,
 ) -> (String, @compiler.SourceSpan)? {
   for entry in self.index.members {
     if contains_offset(entry.span, offset) {
@@ -331,7 +331,7 @@ fn ToolingQuery::find_definition_target(
 /// Complete members on direct contract bindings such as `props.foo`.
 fn ToolingQuery::member_completion_items(
   self : ToolingQuery,
-  offset : Int,
+  offset : Int32,
 ) -> Array[ToolingCompletionItem]? {
   let context = self.member_completion_context(offset)
   match context {
@@ -363,7 +363,7 @@ fn ToolingQuery::member_completion_items(
 /// Fallback completion path for directives, events, bindings, and macros.
 fn ToolingQuery::general_completion_items(
   self : ToolingQuery,
-  offset : Int,
+  offset : Int32,
 ) -> Array[ToolingCompletionItem] {
   let prefix = self.index.document.current_token_prefix(offset)
   if prefix.has_prefix("@") {
@@ -399,7 +399,7 @@ fn ToolingQuery::general_completion_items(
 /// Detect `binding.member` completion contexts at the given offset.
 fn ToolingQuery::member_completion_context(
   self : ToolingQuery,
-  offset : Int,
+  offset : Int32,
 ) -> (String, String)? {
   let document = self.index.document
   let chars = document.chars
@@ -429,7 +429,7 @@ fn ToolingQuery::member_completion_context(
 /// Resolve the binding/member target used by go-to-references.
 fn ToolingQuery::find_reference_target(
   self : ToolingQuery,
-  offset : Int,
+  offset : Int32,
 ) -> ToolingReferenceTarget? {
   for entry in self.index.members {
     if contains_offset(entry.span, offset) {

@@ -861,7 +861,7 @@ test "does not reject emit.emit inside template string literals" {
     #|
     #|let emit : Emits = defineEmits()
     #|</script>
-    #|<template><button @click='\"emit.emit(\"'></button></template>
+    #|<template><button @click='"emit.emit("'></button></template>
   let output = compile(
     source,
     filename="examples/legacy_emit_template_literal_ok.mbtv",

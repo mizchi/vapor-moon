@@ -4,7 +4,7 @@
 ///|
 pub fn compile(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> CompileOutput raise CompilerError {
   let doc = @sfc.parse_sfc(source, filename~)
   let template = @template.parse_template(doc.template)
@@ -424,7 +424,7 @@ fn bind_template_ref_node(
           element: bind_template_ref_element(branch.element, resolved_refs),
         })
       }
-      Match({ expr: node.expr, branches: next_branches })
+      Match({ expr: node.expr, branches: next_branches, })
     }
   }
 }
@@ -439,7 +439,7 @@ fn bind_template_ref_element(
     Some(name) => find_template_ref_binding_name(resolved_refs, name)
     None => None
   }
-  { ..element, children, ref_binding_name }
+  { ..element, children, ref_binding_name, }
 }
 
 ///|
@@ -632,7 +632,7 @@ fn decl_body_contains_legacy_emit_call(
   binding : String,
 ) -> Bool {
   match body {
-    DeclBody(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
+    DeclBody(expr~) => expr_contains_legacy_emit_call(expr, binding)
     DeclStubs(_) | DeclNone => false
   }
 }
@@ -648,10 +648,11 @@ fn expr_contains_legacy_emit_call(
       is_legacy_emit_callee(func, binding) ||
       expr_contains_legacy_emit_call(func, binding) ||
       argument_list_contains_legacy_emit_call(args, binding)
-    Infix(lhs~, rhs~, ..) =>
+    Infix(lhs~, rhs~, ..) | Implies(lhs~, rhs~, ..) =>
       expr_contains_legacy_emit_call(lhs, binding) ||
       expr_contains_legacy_emit_call(rhs, binding)
-    Unary(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
+    Unary(expr~, ..) | ProofAssert(expr~, ..) | ProofLet(expr~, ..) =>
+      expr_contains_legacy_emit_call(expr, binding)
     Array(exprs~, ..) | Tuple(exprs~, ..) =>
       expr_list_contains_legacy_emit_call(exprs, binding)
     Continue(args~, ..) => expr_list_contains_legacy_emit_call(args, binding)
@@ -676,7 +677,8 @@ fn expr_contains_legacy_emit_call(
       false
     MultilineString(elems~, ..) =>
       multiline_string_elems_contain_legacy_emit_call(elems, binding)
-    Interp(elems~, ..) => interp_elems_contain_legacy_emit_call(elems, binding)
+    Interp(elems~, ..) | BytesInterp(elems~, ..) =>
+      interp_elems_contain_legacy_emit_call(elems, binding)
     Constraint(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
     As(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
     Assign(expr~, ..) => expr_contains_legacy_emit_call(expr, binding)
@@ -696,9 +698,9 @@ fn expr_contains_legacy_emit_call(
       expr_contains_legacy_emit_call(cond, binding) ||
       expr_option_contains_legacy_emit_call(otherwise, binding) ||
       expr_contains_legacy_emit_call(body, binding)
-    Is(expr~, ..) | IsLexMatch(expr~, ..) =>
+    Is(expr~, ..) | RegexMatch(expr~, ..) =>
       expr_contains_legacy_emit_call(expr, binding)
-    Defer(expr~, body~, ..) =>
+    Defer(expr~, body~, ..) | ErrDefer(expr~, body~, ..) =>
       expr_contains_legacy_emit_call(expr, binding) ||
       expr_contains_legacy_emit_call(body, binding)
     Let(expr~, body~, ..) =>
@@ -707,14 +709,11 @@ fn expr_contains_legacy_emit_call(
     LetMut(expr~, body~, ..) =>
       expr_contains_legacy_emit_call(expr, binding) ||
       expr_contains_legacy_emit_call(body, binding)
-    Pipe(lhs~, rhs~, ..) =>
+    Pipe(lhs~, rhs~, ..) | RevPipe(lhs~, rhs~, ..) =>
       expr_contains_legacy_emit_call(lhs, binding) ||
       expr_contains_legacy_emit_call(rhs, binding)
     LetFn(func~, body~, ..) =>
       func_contains_legacy_emit_call(func, binding) ||
-      expr_contains_legacy_emit_call(body, binding)
-    LetRec(bindings~, body~, ..) =>
-      function_binding_list_contains_legacy_emit_call(bindings, binding) ||
       expr_contains_legacy_emit_call(body, binding)
     LetAnd(bindings~, body~, ..) =>
       typed_function_binding_list_contains_legacy_emit_call(bindings, binding) ||
@@ -737,15 +736,12 @@ fn expr_contains_legacy_emit_call(
     Match(expr~, cases~, ..) =>
       expr_contains_legacy_emit_call(expr, binding) ||
       case_list_contains_legacy_emit_call(cases, binding)
-    LexMatch(expr~, cases~, ..) =>
+    LexScan(expr~, cases~, ..) =>
       expr_contains_legacy_emit_call(expr, binding) ||
       lex_case_list_contains_legacy_emit_call(cases, binding)
     Return(return_value~, ..) =>
       expr_option_contains_legacy_emit_call(return_value, binding)
     Break(arg~, ..) => expr_option_contains_legacy_emit_call(arg, binding)
-    Loop(arg~, body~, ..) =>
-      expr_contains_legacy_emit_call(arg, binding) ||
-      case_list_contains_legacy_emit_call(body, binding)
     For(
       binders~,
       condition~,
@@ -761,10 +757,41 @@ fn expr_contains_legacy_emit_call(
       expr_contains_legacy_emit_call(body, binding) ||
       expr_option_contains_legacy_emit_call(for_else, binding) ||
       where_clause_contains_legacy_emit_call(where_clause, binding)
-    ForEach(expr~, body~, else_block~, ..) =>
+    ForEach(
+      expr~,
+      init~,
+      continue_block~,
+      body~,
+      else_block~,
+      where_clause~,
+      ..
+    ) =>
       expr_contains_legacy_emit_call(expr, binding) ||
+      binder_expr_pairs_contain_legacy_emit_call(init, binding) ||
+      binder_expr_pairs_contain_legacy_emit_call(continue_block, binding) ||
       expr_contains_legacy_emit_call(body, binding) ||
-      expr_option_contains_legacy_emit_call(else_block, binding)
+      expr_option_contains_legacy_emit_call(else_block, binding) ||
+      where_clause_contains_legacy_emit_call(where_clause, binding)
+    ListComprehension(kind~, guard_~, body~, ..) => {
+      let source_contains = match kind {
+        Foreach(expr~, init~, continue_block~, ..) =>
+          expr_contains_legacy_emit_call(expr, binding) ||
+          binder_expr_pairs_contain_legacy_emit_call(init, binding) ||
+          binder_expr_pairs_contain_legacy_emit_call(continue_block, binding)
+        For(binders~, condition~, continue_block~, ..) =>
+          binder_expr_pairs_contain_legacy_emit_call(binders, binding) ||
+          expr_option_contains_legacy_emit_call(condition, binding) ||
+          binder_expr_pairs_contain_legacy_emit_call(continue_block, binding)
+      }
+      source_contains ||
+      expr_option_contains_legacy_emit_call(guard_, binding) ||
+      expr_contains_legacy_emit_call(body, binding)
+    }
+    TemplateWriting(expr~, template~, ..) =>
+      expr_contains_legacy_emit_call(expr, binding) ||
+      expr_contains_legacy_emit_call(template, binding)
+    Quantifier(body~, ..) | LabelledBlock(body~, ..) =>
+      expr_contains_legacy_emit_call(body, binding)
     Try(body~, catch_~, try_else~, ..) =>
       expr_contains_legacy_emit_call(body, binding) ||
       case_list_contains_legacy_emit_call(catch_, binding) ||
@@ -922,7 +949,7 @@ fn case_list_option_contains_legacy_emit_call(
 
 ///|
 fn lex_case_list_contains_legacy_emit_call(
-  cases : @list.List[@mbt_syntax.LexCase],
+  cases : @list.List[@mbt_syntax.LexScanCase],
   binding : String,
 ) -> Bool {
   for case_ in cases {
@@ -940,19 +967,6 @@ fn binder_expr_pairs_contain_legacy_emit_call(
 ) -> Bool {
   for entry in bindings {
     if expr_contains_legacy_emit_call(entry.1, binding) {
-      return true
-    }
-  }
-  false
-}
-
-///|
-fn function_binding_list_contains_legacy_emit_call(
-  bindings : @list.List[(@mbt_syntax.Binder, @mbt_syntax.Func)],
-  binding : String,
-) -> Bool {
-  for entry in bindings {
-    if func_contains_legacy_emit_call(entry.1, binding) {
       return true
     }
   }

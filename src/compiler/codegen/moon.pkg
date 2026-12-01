@@ -1,8 +1,8 @@
 import {
-  "ubugeeei/vapor_moon/src/compiler/common" @common,
-  "moonbitlang/core/list" @list,
+  "ubugeeei/vapor_moon/src/compiler/common",
+  "moonbitlang/core/list",
   "moonbitlang/parser" @mbt_parser,
-  "moonbitlang/parser/basic" @mbt_basic,
+  "moonbitlang/lexer/basic" @mbt_basic,
   "moonbitlang/parser/syntax" @mbt_syntax,
 }
 

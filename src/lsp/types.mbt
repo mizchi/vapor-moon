@@ -7,15 +7,16 @@ pub struct ServerState {
 
 ///|
 /// Outgoing server action: zero or more framed messages plus an optional exit code.
+#derive(Default, Eq, Show)
 pub struct ServerResult {
   messages : Array[String]
-  exit_code : Int?
-} derive(Default, Eq, Show)
+  exit_code : Int32?
+}
 
 ///|
 /// Create the initial empty LSP server state.
 pub fn ServerState::new() -> ServerState {
-  { documents: {}, shutdown_requested: false }
+  { documents: {}, shutdown_requested: false, }
 }
 
 ///|

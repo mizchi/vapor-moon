@@ -4,6 +4,7 @@
 
 ///|
 /// Declarative hydration strategies encoded into SSR and DOM markers.
+#derive(Eq, Show)
 pub(all) enum HydrationMode {
   Manual
   Load
@@ -12,7 +13,7 @@ pub(all) enum HydrationMode {
   Media(String)
   Only
   ServerDefer
-} derive(Eq, Show)
+}
 
 ///|
 /// Typed handle for a DOM node addressed through `ref` / `use_template_ref`.
@@ -42,12 +43,12 @@ pub fn make_scope_id(component_name : String) -> String {
 ///|
 /// Create a typed template-ref token that can be resolved later in the DOM runtime.
 pub fn[T] use_template_ref(name : String) -> TemplateRef[T] {
-  { name, phantom: None }
+  { name, phantom: None, }
 }
 
 ///|
 /// Generate stable element ids for compiler-emitted `use_id` calls.
-pub fn use_id(component_name : String, index : Int) -> String {
+pub fn use_id(component_name : String, index : Int32) -> String {
   sanitize_component_name(component_name) + "-id-" + index.to_string()
 }
 
@@ -162,7 +163,7 @@ fn escape_json_value(source : String) -> String {
 ///|
 /// Shared string hash used for deterministic runtime ids.
 fn hash_string(source : String) -> String {
-  let mut hash : UInt = 5381
+  let mut hash : UInt32 = 5381
   for ch in source {
     hash = (hash << 5) + hash + ch.to_uint()
   }
@@ -301,7 +302,7 @@ fn scope_css_rules(css : String, scope_id : String) -> String {
 
 ///|
 /// Read the body of a CSS block, preserving nested braces and strings.
-fn read_css_block(source : String, open_brace_index : Int) -> (String, Int) {
+fn read_css_block(source : String, open_brace_index : Int32) -> (String, Int32) {
   let mut index = open_brace_index + 1
   let mut depth = 1
   let mut in_string : UInt16? = None
@@ -428,9 +429,9 @@ priv struct ScopedSelector {
 fn rewrite_scoped_selector(selector : String) -> ScopedSelector {
   let normalized = rewrite_scoped_pseudo_functions(selector).trim().to_owned()
   if selector_is_pure_pseudo(selector, ":global") {
-    { selector: normalized, unscoped: true }
+    { selector: normalized, unscoped: true, }
   } else {
-    { selector: normalized, unscoped: false }
+    { selector: normalized, unscoped: false, }
   }
 }
 
@@ -472,7 +473,7 @@ fn rewrite_scoped_pseudo_functions(selector : String) -> String {
 }
 
 ///|
-fn scoped_pseudo_name_at(selector : String, index : Int) -> String? {
+fn scoped_pseudo_name_at(selector : String, index : Int32) -> String? {
   if selector_has_prefix_at(selector, ":deep(", index) {
     Some(":deep")
   } else if selector_has_prefix_at(selector, ":global(", index) {
@@ -500,7 +501,7 @@ fn selector_is_pure_pseudo(selector : String, pseudo : String) -> Bool {
 fn selector_has_prefix_at(
   selector : String,
   prefix : String,
-  index : Int,
+  index : Int32,
 ) -> Bool {
   if index + prefix.length() > selector.length() {
     return false
@@ -510,7 +511,7 @@ fn selector_has_prefix_at(
 }
 
 ///|
-fn matching_close_paren(selector : String, open_index : Int) -> Int? {
+fn matching_close_paren(selector : String, open_index : Int32) -> Int32? {
   if open_index >= selector.length() || selector[open_index] != '(' {
     return None
   }
@@ -558,7 +559,7 @@ fn normalize_selector_spacing(selector : String) -> String {
 
 ///|
 /// Skip ASCII whitespace between CSS tokens.
-fn skip_css_ignored(source : String, start : Int) -> Int {
+fn skip_css_ignored(source : String, start : Int32) -> Int32 {
   let mut index = start
   while index < source.length() {
     let ch = source[index]
@@ -573,7 +574,7 @@ fn skip_css_ignored(source : String, start : Int) -> Int {
 
 ///|
 /// Skip a CSS block comment and return the first index after it.
-fn skip_css_comment(source : String, start : Int) -> Int {
+fn skip_css_comment(source : String, start : Int32) -> Int32 {
   let mut index = start + 2
   while index + 1 < source.length() {
     if source[index] == '*' && source[index + 1] == '/' {

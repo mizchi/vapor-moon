@@ -58,7 +58,7 @@ fn parse_blocks(
               kind,
               attrs,
               content: content.trim().to_string(),
-              span: { start: cursor, end },
+              span: { start: cursor, end, },
             })
             cursor = end
           }
@@ -82,9 +82,9 @@ fn find_block_close_start(
   source : String,
   chars : Array[Char],
   tag : String,
-  start : Int,
+  start : Int32,
   filename : String,
-) -> Int? raise CompilerError {
+) -> Int32? raise CompilerError {
   if tag == "template" {
     find_template_block_close(chars, start, filename)
   } else {

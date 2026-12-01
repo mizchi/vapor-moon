@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ubugeeei/vapor-moon/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/ubugeeei/vapor-moon/actions/workflows/ci.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![MoonBit](https://img.shields.io/badge/MoonBit-0.1.20260512-orange.svg)](https://www.moonbitlang.com/)
+[![MoonBit](https://img.shields.io/badge/MoonBit-0.1.20261126-orange.svg)](https://www.moonbitlang.com/)
 [![devcontainer](https://img.shields.io/badge/devcontainer-ready-blueviolet.svg)](.devcontainer/devcontainer.json)
 
 Vapor Moon is a MoonBit-first Single File Component toolchain for building `luna.mbt`-powered UIs with Vue-like authoring, direct DOM-oriented client output, and SSR/island delivery.
@@ -578,7 +578,7 @@ So editor integrations expect:
 
 Requirements:
 
-- MoonBit toolchain on `PATH`; CI currently verifies MoonBit `0.1.20260512` from pinned `latest` archive checksums
+- MoonBit toolchain on `PATH`; CI currently verifies MoonBit `0.1.20261126` from pinned `latest` archive checksums
 - `node` on `PATH` for JS-targeted LSP tests and the editor-facing LSP server
 
 Useful commands:
@@ -601,16 +601,16 @@ The smoke scripts cover CLI exit-code behavior and the shipped editor LSP launch
 
 ### MoonBit CI Toolchain
 
-CI and release verification install the MoonBit `latest` distribution archive, pin the downloaded archive and core package with SHA-256 checksums, and verify that `moon version` reports `0.1.20260512` before running checks. The shared setup action defaults to the same expected CLI version, while the workflows pass explicit checksums for the Ubuntu runner archives.
+CI and release verification install the MoonBit `latest` distribution archive, pin the downloaded archive and core package with SHA-256 checksums, and verify that `moon version` reports `0.1.20261126` before running checks. The shared setup action defaults to the same expected CLI version, while the workflows pass explicit checksums for the Ubuntu runner archives.
 
-Fresh runners still need `moon update` so `moon install` can resolve exact registry package versions. CI treats that as a registry-index refresh, then verifies that `moon.mod.json` and `moon.pkg` remain unchanged.
+Fresh runners still need `moon update` so `moon install` can resolve exact registry package versions. CI treats that as a registry-index refresh, then verifies that `moon.mod` and `moon.pkg` remain unchanged.
 
 To upgrade the CI toolchain:
 
 1. Install the intended MoonBit CLI locally and confirm `moon version`.
 2. Download the matching `moonbit-linux-x86_64.tar.gz` and `core-latest.tar.gz` archives, then record their SHA-256 values.
 3. Update `MOONBIT_EXPECTED_VERSION`, `MOONBIT_ARCHIVE_SHA256`, and `MOONBIT_CORE_SHA256` in both workflows, plus the default `expected-version` in `.github/actions/setup-moonbit/action.yml` when the expected CLI changes.
-4. Run `moon update` to refresh the local registry index, then confirm `git diff -- moon.mod.json moon.pkg` is clean unless the PR intentionally changes dependency pins.
+4. Run `moon update` to refresh the local registry index, then confirm `git diff -- moon.mod moon.pkg` is clean unless the PR intentionally changes dependency pins.
 5. Run the relevant `moon check`, `moon test`, smoke, and package commands before opening the upgrade PR.
 
 ## Publishing
@@ -627,9 +627,9 @@ moon publish
 
 Before publishing:
 
-- bump `version` in `moon.mod.json` using semver
+- bump `version` in `moon.mod` using semver
 - confirm `name`, `repository`, `license`, `description`, and `keywords` are up to date
-- review the packaged files with `moon package --list`; this repository uses `exclude` in `moon.mod.json` to keep editor fixtures, examples, scripts, and test files out of the published archive
+- review the packaged files with `moon package --list`; this repository uses `.moonignore` to keep editor fixtures, examples, scripts, and test files out of the published archive
 
 On newer MoonBit toolchains, `moon publish --dry-run` is also useful before the real publish.
 The `Release Verify` GitHub Actions workflow runs the release gate for tags and manual dispatches, including `moon package --list` and `moon publish --dry-run`.

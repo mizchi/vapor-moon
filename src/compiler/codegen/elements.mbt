@@ -1,9 +1,9 @@
 ///|
 fn render_client_element(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   let node_name = next_client_node_name(node_counter)
@@ -44,7 +44,7 @@ fn render_client_element(
 /// caller's responsibility.
 fn render_server_element(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -65,9 +65,9 @@ fn render_server_element(
 ///|
 fn render_client_component(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   if element.tag == "Teleport" {
@@ -151,7 +151,7 @@ fn render_client_component(
 ///|
 fn render_server_component(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -233,9 +233,9 @@ fn render_component_name_expr(element : TemplateElement) -> String {
 ///|
 fn render_client_teleport(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   "@dom.teleport(" +
@@ -254,7 +254,7 @@ fn render_client_teleport(
 ///|
 fn render_server_teleport(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -268,9 +268,9 @@ fn render_server_teleport(
 ///|
 fn render_client_transition(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   "@dom.transition(" +
@@ -291,7 +291,7 @@ fn render_client_transition(
 ///|
 fn render_server_transition(
   element : TemplateElement,
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -325,9 +325,9 @@ fn render_builtin_string_attr(
 ///|
 fn render_client_children(
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   if nodes.is_empty() {
@@ -354,7 +354,7 @@ fn render_client_children(
 ///|
 fn render_server_children(
   nodes : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -374,7 +374,7 @@ fn render_server_children(
 }
 
 ///|
-fn render_client_iife(statements : Array[String], indent : Int) -> String {
+fn render_client_iife(statements : Array[String], indent : Int32) -> String {
   let lines : Array[String] = []
   for statement in statements {
     lines.push(indent_block(statement, indent + 2))
@@ -459,7 +459,7 @@ fn group_children_by_slot(children : Array[TemplateNode]) -> Array[SlotGroup] {
               for inner in element.children {
                 nodes.push(inner)
               }
-              groups.push({ name, nodes })
+              groups.push({ name, nodes, })
             }
           }
           None => default_nodes.push(child)
@@ -479,7 +479,7 @@ fn group_children_by_slot(children : Array[TemplateNode]) -> Array[SlotGroup] {
       }
     }
     if !has_default {
-      groups.push({ name: "default", nodes: default_nodes })
+      groups.push({ name: "default", nodes: default_nodes, })
     }
   }
   groups
@@ -488,9 +488,9 @@ fn group_children_by_slot(children : Array[TemplateNode]) -> Array[SlotGroup] {
 ///|
 fn render_client_slots_record(
   children : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
-  node_counter : Array[Int],
+  node_counter : Array[Int32],
   static_mode : Bool,
 ) -> String {
   let groups = group_children_by_slot(children)
@@ -522,7 +522,7 @@ fn render_client_slots_record(
 ///|
 fn render_server_slots_record(
   children : Array[TemplateNode],
-  indent : Int,
+  indent : Int32,
   scope_id : String?,
   static_mode : Bool,
 ) -> String {
@@ -557,7 +557,7 @@ fn local_string_array_contains(values : Array[String], target : String) -> Bool 
 }
 
 ///|
-fn next_client_node_name(counter : Array[Int]) -> String {
+fn next_client_node_name(counter : Array[Int32]) -> String {
   let current = counter[0]
   counter[0] = current + 1
   "n" + current.to_string()

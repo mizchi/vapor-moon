@@ -10,7 +10,7 @@ fn ScriptSetupSource::new(
   source : String,
   filename : String,
 ) -> ScriptSetupSource {
-  { source, filename, chars: source.to_array() }
+  { source, filename, chars: source.to_array(), }
 }
 
 ///|
@@ -74,8 +74,8 @@ fn ScriptSetupSource::split_top_level_statements(
 ///|
 fn ScriptSetupSource::range_has_only_statement_trivia(
   self : ScriptSetupSource,
-  start : Int,
-  end_ : Int,
+  start : Int32,
+  end_ : Int32,
 ) -> Bool {
   let mut cursor = start
   while cursor < end_ {
@@ -92,9 +92,9 @@ fn ScriptSetupSource::range_has_only_statement_trivia(
 ///|
 fn ScriptSetupSource::continues_top_level_statement(
   self : ScriptSetupSource,
-  start : Int,
-  end_ : Int,
-  next_start : Int,
+  start : Int32,
+  end_ : Int32,
+  next_start : Int32,
   separator : Char,
 ) -> Bool {
   if separator == ';' {
@@ -128,7 +128,7 @@ fn ScriptSetupSource::continues_top_level_statement(
 ///|
 fn ScriptSetupSource::next_significant_token_continues_statement(
   self : ScriptSetupSource,
-  start : Int,
+  start : Int32,
 ) -> Bool {
   let cursor = self.skip_to_next_significant_token(start)
   if cursor >= self.chars.length() {
@@ -144,8 +144,8 @@ fn ScriptSetupSource::next_significant_token_continues_statement(
 ///|
 fn ScriptSetupSource::skip_to_next_significant_token(
   self : ScriptSetupSource,
-  start : Int,
-) -> Int {
+  start : Int32,
+) -> Int32 {
   let mut cursor = start
   while cursor < self.chars.length() {
     if self.starts_multiline_string_line(cursor) {
@@ -172,7 +172,7 @@ fn ScriptSetupSource::skip_to_next_significant_token(
 ///|
 fn ScriptSetupSource::starts_with_continuation_word(
   self : ScriptSetupSource,
-  start : Int,
+  start : Int32,
   expected : String,
 ) -> Bool {
   if !self.starts_with(start, expected) {
@@ -194,7 +194,7 @@ fn ScriptSetupSource::starts_with_continuation_word(
 fn ScriptSetupSource::find_top_level_char(
   self : ScriptSetupSource,
   target : Char,
-) -> Int? {
+) -> Int32? {
   let mut cursor = 0
   let mut paren_depth = 0
   let mut bracket_depth = 0
@@ -237,11 +237,11 @@ fn ScriptSetupSource::find_top_level_char(
 ///|
 fn ScriptSetupSource::find_matching_delimiter(
   self : ScriptSetupSource,
-  open_index : Int,
+  open_index : Int32,
   open_char : Char,
   close_char : Char,
   label : String,
-) -> Int raise CompilerError {
+) -> Int32 raise CompilerError {
   let mut cursor = open_index + 1
   let mut depth = 1
   while cursor < self.chars.length() {
@@ -344,10 +344,10 @@ fn ScriptSetupSource::split_top_level(
 ///|
 fn update_scan_depths(
   current : Char,
-  paren_depth : Int,
-  bracket_depth : Int,
-  brace_depth : Int,
-) -> (Int, Int, Int) {
+  paren_depth : Int32,
+  bracket_depth : Int32,
+  brace_depth : Int32,
+) -> (Int32, Int32, Int32) {
   match current {
     '(' => (paren_depth + 1, bracket_depth, brace_depth)
     ')' =>

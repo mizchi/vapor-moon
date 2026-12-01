@@ -5,7 +5,7 @@ fn assert_snapshot(actual : String, expected : String) -> Unit raise {
 
 ///|
 fn analyze_snapshot(source : String, filename : String) -> String {
-  analyze(source, filename~).to_string()
+  @tooling.analyze(source, filename~).to_string()
 }
 
 ///|

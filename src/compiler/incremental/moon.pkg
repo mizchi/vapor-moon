@@ -1,11 +1,11 @@
 import {
-  "ubugeeei/vapor_moon/src/compiler" @compiler,
-  "ubugeeei/vapor_moon/src/compiler/common" @common,
-  "mizchi/ripple" @ripple,
+  "ubugeeei/vapor_moon/src/compiler",
+  "ubugeeei/vapor_moon/src/compiler/common",
+  "mizchi/ripple",
 }
 
 import {
-  "moonbitlang/core/bench" @bench,
+  "moonbitlang/core/bench",
 } for "test"
 
 supported_targets = "native"

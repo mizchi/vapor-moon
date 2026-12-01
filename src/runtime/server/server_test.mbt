@@ -1,7 +1,7 @@
 ///|
 test "component ssr meta renders wrapper attrs and children" {
-  let html = render_html(
-    component_ssr_meta(
+  let html = @server.render_html(
+    @server.component_ssr_meta(
       "Panel",
       @vm.props_to_json([("count", "1")]),
       [@luna_core.text("body")],
@@ -19,7 +19,7 @@ test "component ssr meta renders wrapper attrs and children" {
 ///|
 test "hydrated islands expose luna trigger metadata and preload urls" {
   let result = @render.render_to_string(
-    island_ssr(
+    @server.island_ssr(
       "Counter Panel",
       @vm.props_to_json([("count", "3")]),
       [@luna_core.text("count")],
@@ -46,8 +46,8 @@ test "hydrated islands expose luna trigger metadata and preload urls" {
 
 ///|
 test "only and defer island modes use vapor moon shells" {
-  let only_html = render_html(
-    island_ssr(
+  let only_html = @server.render_html(
+    @server.island_ssr(
       "SearchBox",
       @vm.props_to_json([("query", "hello")]),
       [@luna_core.text("fallback")],
@@ -64,8 +64,8 @@ test "only and defer island modes use vapor moon shells" {
   )
   assert_false(only_html.contains("fallback"))
 
-  let defer_html = render_html(
-    island_ssr_meta(
+  let defer_html = @server.render_html(
+    @server.island_ssr_meta(
       "ArticleChunk",
       "{}",
       [@luna_core.text("ssr")],

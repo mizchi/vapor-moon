@@ -3,15 +3,15 @@
 
 ///|
 /// Standard JSON-RPC error code for malformed request objects.
-pub let invalid_request_code : Int = -32600
+pub let invalid_request_code : Int32 = -32600
 
 ///|
 /// Standard JSON-RPC error code for unsupported methods.
-pub let method_not_found_code : Int = -32601
+pub let method_not_found_code : Int32 = -32601
 
 ///|
 /// Standard JSON-RPC error code for structurally invalid parameters.
-pub let invalid_params_code : Int = -32602
+pub let invalid_params_code : Int32 = -32602
 
 ///|
 /// Build a successful JSON-RPC response frame.
@@ -26,7 +26,7 @@ pub fn success_message(id : @js.Any, result : @js.Any) -> String {
 
 ///|
 /// Build an error JSON-RPC response frame.
-pub fn error_message(id : @js.Any, code : Int, message : String) -> String {
+pub fn error_message(id : @js.Any, code : Int32, message : String) -> String {
   let payload = json_object([
     ("jsonrpc", @js.any("2.0")),
     ("id", id),
@@ -61,13 +61,15 @@ pub fn initialize_payload() -> @js.Any {
           "completionProvider",
           json_object([
             ("resolveProvider", @js.any(false)),
-            ("triggerCharacters", @js.any([".", ":", "-", "@", "#"])),
+            ("triggerCharacters", json_array([".", ":", "-", "@", "#"])),
           ]),
         ),
         ("renameProvider", json_object([("prepareProvider", @js.any(true))])),
         (
           "codeActionProvider",
-          json_object([("codeActionKinds", @js.any(["quickfix", "refactor"]))]),
+          json_object([
+            ("codeActionKinds", json_array(["quickfix", "refactor"])),
+          ]),
         ),
       ]),
     ),
@@ -123,7 +125,7 @@ pub fn completion_payload(
   for item in items {
     payload.push(completion_item_json(item))
   }
-  json_object([("isIncomplete", @js.any(false)), ("items", @js.any(payload))])
+  json_object([("isIncomplete", @js.any(false)), ("items", json_array(payload))])
 }
 
 ///|
@@ -137,7 +139,7 @@ pub fn references_payload(
       location_json(filename_to_uri(location.filename), location.range),
     )
   }
-  @js.any(payload)
+  json_array(payload)
 }
 
 ///|
@@ -152,7 +154,7 @@ pub fn formatting_payload(edits : Array[@tooling.ToolingTextEdit]) -> @js.Any {
       ]),
     )
   }
-  @js.any(payload)
+  json_array(payload)
 }
 
 ///|
@@ -167,7 +169,7 @@ pub fn empty_workspace_edit() -> @js.Any {
 /// without surfacing a method-not-found error.
 pub fn empty_code_action_list() -> @js.Any {
   let payload : Array[@js.Any] = []
-  @js.any(payload)
+  json_array(payload)
 }
 
 ///|
@@ -182,7 +184,7 @@ pub fn diagnostics_notification(
   }
   notification_message(
     "textDocument/publishDiagnostics",
-    json_object([("uri", @js.any(uri)), ("diagnostics", @js.any(payload))]),
+    json_object([("uri", @js.any(uri)), ("diagnostics", json_array(payload))]),
   )
 }
 
@@ -246,7 +248,7 @@ fn position_json(position : @tooling.ToolingPosition) -> @js.Any {
 
 ///|
 /// Map textual severities to LSP numeric severity codes.
-fn diagnostic_severity(severity : String) -> Int {
+fn diagnostic_severity(severity : String) -> Int32 {
   match severity {
     "error" => 1
     "warning" => 2
@@ -257,7 +259,7 @@ fn diagnostic_severity(severity : String) -> Int {
 
 ///|
 /// Map Vapor Moon completion categories to LSP completion kinds.
-fn completion_kind(kind : String) -> Int {
+fn completion_kind(kind : String) -> Int32 {
   match kind {
     "props" | "emit" | "slots" => 5
     "directive" | "macro" | "event" | "binding" => 14

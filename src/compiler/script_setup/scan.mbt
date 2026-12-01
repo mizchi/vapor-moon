@@ -1,6 +1,7 @@
 ///|
 fn ScriptSetupSource::parse_module_with_contracts(
   self : ScriptSetupSource,
+  recover_parse_errors~ : Bool = false,
 ) -> (ScriptSetupModule, Array[ScriptSetupContractType]) raise CompilerError {
   let statements : Array[ScriptSetupStatement] = []
   let contracts : Array[ScriptSetupContractType] = []
@@ -18,6 +19,9 @@ fn ScriptSetupSource::parse_module_with_contracts(
     }
     let (impls, reports) = @mbt_parser.parse_string(trimmed, name=self.filename)
     if !reports.is_empty() {
+      if recover_parse_errors {
+        continue
+      }
       raise CompilerError::InvalidScriptSetup(reports[0].to_string())
     }
     for impl_ in impls {

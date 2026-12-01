@@ -40,7 +40,7 @@ pub fn stdout_stream() -> @stream.Writable {
 
 ///|
 /// Terminate the current Node process with an exit code.
-pub fn exit_process(code : Int) -> Unit {
+pub fn exit_process(code : Int32) -> Unit {
   @process.exit(code)
 }
 

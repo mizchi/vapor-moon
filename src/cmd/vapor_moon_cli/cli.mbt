@@ -9,7 +9,7 @@ pub(all) struct GeneratedOutputPaths {
 }
 
 ///|
-extern "c" fn watch_sleep_micros(microseconds : UInt64) -> Int = "usleep"
+extern "c" fn watch_sleep_micros(microseconds : UInt64) -> Int32 = "usleep"
 
 ///|
 /// Dispatch the small CLI surface used for local compiler and tooling experiments.
@@ -53,7 +53,7 @@ pub fn run(args : Array[String]) -> Unit {
       let source = read_text_or_exit(path)
       let output = @compiler.compile(source, filename=path) catch {
         err => {
-          println(err.to_string())
+          println(Show::to_string(err))
           @sys.exit(1)
           return
         }
@@ -152,7 +152,7 @@ pub fn run(args : Array[String]) -> Unit {
 fn read_text_or_exit(path : String) -> String {
   let bytes = @fs.read_file_to_bytes(path) catch {
     err => {
-      println("failed to read " + path + ": " + err.to_string())
+      println("failed to read " + path + ": " + (err : Error).to_string())
       @sys.exit(1)
       return ""
     }
@@ -172,7 +172,7 @@ fn watch_directory(root : String) -> Unit {
   }
   let is_dir = @fs.is_dir(resolved_root) catch {
     err => {
-      println(err.to_string())
+      println((err : Error).to_string())
       @sys.exit(1)
       return
     }
@@ -187,7 +187,7 @@ fn watch_directory(root : String) -> Unit {
   let known_sources : Array[(String, String)] = []
   let initial_sources = collect_watch_sources(resolved_root) catch {
     err => {
-      println(err.to_string())
+      println((err : Error).to_string())
       @sys.exit(1)
       return
     }
@@ -202,7 +202,7 @@ fn watch_directory(root : String) -> Unit {
     sleep_watch_interval()
     let next_sources = collect_watch_sources(resolved_root) catch {
       err => {
-        println("watch scan failed: " + err.to_string())
+        println("watch scan failed: " + (err : Error).to_string())
         continue
       }
     }
@@ -236,7 +236,7 @@ fn sync_watch_sources(
           "[error] failed to read " +
           render_watch_label(root_dir, source_path) +
           ": " +
-          err.to_string(),
+          (err : Error).to_string(),
         )
         continue
       }
@@ -297,7 +297,7 @@ fn compile_watched_source(
         " " +
         render_watch_label(root_dir, source_path) +
         ": " +
-        err.to_string(),
+        Show::to_string(err),
       )
       return
     }
@@ -310,7 +310,7 @@ fn compile_watched_source(
         "[error] failed to write " +
         render_watch_label(root_dir, source_path) +
         ": " +
-        err.to_string(),
+        (err : Error).to_string(),
       )
       return
     }
@@ -575,8 +575,8 @@ pub fn query_format(source : String, path : String) -> String {
 
 ///|
 /// Parse a CLI integer argument, exiting nonzero when invalid.
-fn parse_cli_int(source : String) -> Int {
-  @strconv.parse_int(source) catch {
+fn parse_cli_int(source : String) -> Int32 {
+  @string.parse_int(source) catch {
     _ => {
       println("invalid integer argument: " + source)
       @sys.exit(2)
@@ -652,7 +652,7 @@ fn print_help() -> Unit {
     "  format      <file.mbtv>                            Print the formatted source.",
   )
   println(
-    "  doctor                                             Print environment diagnostics (MOON_HOME, moon.mod.json detection, etc.).",
+    "  doctor                                             Print environment diagnostics (MOON_HOME, module manifest detection, etc.).",
   )
   println(
     "  new         <Name> [--force]                       Scaffold ./<Name>.mbtv from a minimal starter template; refuses to overwrite unless --force is set.",
@@ -669,7 +669,7 @@ fn print_help() -> Unit {
 /// - vapor-moon's own version (from the shared VERSION constant).
 /// - The expected MoonBit version this Vapor Moon was built against.
 /// - MOON_HOME if the env var is set.
-/// - Presence of a moon.mod.json walking up from the current directory.
+/// - Presence of a module manifest walking up from the current directory.
 /// - Presence of the `vapor_moon` package in that manifest.
 ///
 /// Intentionally does not shell out to `moon version` — keeping doctor
@@ -725,7 +725,10 @@ fn run_new(extra : ArrayView[String]) -> Unit {
   @fs.write_string_to_file(target, starter_template(stem), encoding="utf8") catch {
     err => {
       println(
-        "vapor-moon new: failed to write " + target + ": " + err.to_string(),
+        "vapor-moon new: failed to write " +
+        target +
+        ": " +
+        (err : Error).to_string(),
       )
       @sys.exit(1)
       return
@@ -782,18 +785,20 @@ fn run_doctor() -> Unit {
   println("vapor-moon doctor")
   println("=================")
   println("vapor-moon version : " + @compiler_common.VERSION)
-  println("expected MoonBit   : 0.1.20260512")
+  println("expected MoonBit   : 0.1.20261126")
   match @env.get_env_var("MOON_HOME") {
     Some(home) => println("MOON_HOME          : " + home)
     None =>
       println("MOON_HOME          : <unset> (will fall back to $HOME/.moon)")
   }
-  match find_moon_mod_json(".") {
+  match find_moon_manifest(".") {
     Some(path) => {
-      println("moon.mod.json      : " + path)
+      println("MoonBit manifest   : " + path)
       let content = @fs.read_file_to_string(path, encoding="utf8") catch {
         err => {
-          println("  ! failed to read moon.mod.json: " + err.to_string())
+          println(
+            "  ! failed to read " + path + ": " + (err : Error).to_string(),
+          )
           failures = failures + 1
           ""
         }
@@ -807,7 +812,7 @@ fn run_doctor() -> Unit {
     }
     None => {
       println(
-        "moon.mod.json      : <not found> (run `vapor-moon doctor` inside a moon workspace)",
+        "MoonBit manifest   : <not found> (run `vapor-moon doctor` inside a moon workspace)",
       )
       failures = failures + 1
     }
@@ -824,18 +829,20 @@ fn run_doctor() -> Unit {
 }
 
 ///|
-/// Walk up from `start` looking for a moon.mod.json. Returns the
+/// Walk up from `start` looking for a MoonBit module manifest. Returns the
 /// resolved absolute path or None.
-fn find_moon_mod_json(start : String) -> String? {
+fn find_moon_manifest(start : String) -> String? {
   let start_path : @path.Path = start
   let mut cursor : @path.Path = start_path.resolve()
   // 32 hops is way more than any real filesystem nests; the guard is a
   // belt-and-braces against cursor.dirname() returning the same path
   // and looping.
   for _ in 0..<32 {
-    let candidate = cursor.join("moon.mod.json")
-    if @fs.path_exists(candidate.to_string()) {
-      return Some(candidate.to_string())
+    for name in ["moon.mod", "moon.mod.json"] {
+      let candidate = cursor.join(name).to_string()
+      if @fs.path_exists(candidate) {
+        return Some(candidate)
+      }
     }
     let parent = cursor.dirname()
     if parent.to_string() == cursor.to_string() {

@@ -7,7 +7,10 @@ pub fn handle_message(state : ServerState, body : String) -> ServerResult {
   match decode_request(body) {
     Ok(request) => dispatch_request(state, request)
     Err((code, message)) =>
-      { messages: [error_message(json_null(), code, message)], exit_code: None }
+      {
+        messages: [error_message(json_null(), code, message)],
+        exit_code: None,
+      }
   }
 }
 
@@ -28,7 +31,7 @@ fn dispatch_request(
 ) -> ServerResult {
   match request.method_name {
     "initialize" => reply_ok(request, initialize_payload())
-    "initialized" => ServerResult::default()
+    "initialized" => Default::default()
     "shutdown" => {
       state.shutdown_requested = true
       reply_ok(request, json_null())
@@ -62,7 +65,7 @@ fn handle_did_open(state : ServerState, params : @js.Any?) -> ServerResult {
       state.set_document(uri, text)
       publish_diagnostics(state, uri)
     }
-    _ => ServerResult::default()
+    _ => Default::default()
   }
 }
 
@@ -74,7 +77,7 @@ fn handle_did_change(state : ServerState, params : @js.Any?) -> ServerResult {
       state.set_document(uri, text)
       publish_diagnostics(state, uri)
     }
-    _ => ServerResult::default()
+    _ => Default::default()
   }
 }
 
@@ -89,7 +92,7 @@ fn handle_did_save(state : ServerState, params : @js.Any?) -> ServerResult {
       }
       publish_diagnostics(state, uri)
     }
-    None => ServerResult::default()
+    None => Default::default()
   }
 }
 
@@ -99,9 +102,9 @@ fn handle_did_close(state : ServerState, params : @js.Any?) -> ServerResult {
   match request_document_uri(params) {
     Some(uri) => {
       state.clear_document(uri)
-      { messages: [diagnostics_notification(uri, [])], exit_code: None }
+      { messages: [diagnostics_notification(uri, [])], exit_code: None, }
     }
-    None => ServerResult::default()
+    None => Default::default()
   }
 }
 
@@ -266,15 +269,15 @@ fn handle_code_action(request : RequestMessage) -> ServerResult {
 fn publish_diagnostics(state : ServerState, uri : String) -> ServerResult {
   let source = state.document_text(uri).unwrap_or("")
   let diagnostics = @tooling.diagnostics(source, filename=uri_to_filename(uri))
-  { messages: [diagnostics_notification(uri, diagnostics)], exit_code: None }
+  { messages: [diagnostics_notification(uri, diagnostics)], exit_code: None, }
 }
 
 ///|
 /// Emit a successful JSON-RPC response when the request expects one.
 fn reply_ok(request : RequestMessage, payload : @js.Any) -> ServerResult {
   match request.id {
-    Some(id) => { messages: [success_message(id, payload)], exit_code: None }
-    None => ServerResult::default()
+    Some(id) => { messages: [success_message(id, payload)], exit_code: None, }
+    None => Default::default()
   }
 }
 
@@ -282,13 +285,13 @@ fn reply_ok(request : RequestMessage, payload : @js.Any) -> ServerResult {
 /// Emit an error JSON-RPC response when the request expects one.
 fn reply_error(
   request : RequestMessage,
-  code : Int,
+  code : Int32,
   message : String,
 ) -> ServerResult {
   match request.id {
     Some(id) =>
-      { messages: [error_message(id, code, message)], exit_code: None }
-    None => ServerResult::default()
+      { messages: [error_message(id, code, message)], exit_code: None, }
+    None => Default::default()
   }
 }
 

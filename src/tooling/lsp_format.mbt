@@ -2,7 +2,7 @@
 /// Best-effort whole-document formatter used by the `.mbtv` language server.
 pub fn format_document(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> String? {
   let doc = @compiler.parse_sfc(source, filename~) catch { _ => return None }
   let template_nodes = @compiler.parse_template(doc.template) catch {
@@ -23,14 +23,14 @@ pub fn format_document(
 /// Convert a successful format into one full-document text edit.
 pub fn formatting_edit(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> ToolingTextEdit? {
   match format_document(source, filename~) {
     Some(formatted) =>
       if formatted == source {
         None
       } else {
-        Some({ range: full_document_range(source), new_text: formatted })
+        Some({ range: full_document_range(source), new_text: formatted, })
       }
     None => None
   }
@@ -187,7 +187,7 @@ fn template_node_contains_match(node : @compiler.TemplateNode) -> Bool {
 ///|
 fn render_template_nodes(
   nodes : Array[@compiler.TemplateNode],
-  indent : Int,
+  indent : Int32,
 ) -> String {
   let rendered : Array[String] = []
   for node in nodes {
@@ -197,7 +197,10 @@ fn render_template_nodes(
 }
 
 ///|
-fn render_template_node(node : @compiler.TemplateNode, indent : Int) -> String {
+fn render_template_node(
+  node : @compiler.TemplateNode,
+  indent : Int32,
+) -> String {
   let prefix = format_indent(indent)
   match node {
     @compiler_common.Text(content) => prefix + escape_template_text(content)
@@ -213,7 +216,7 @@ fn render_template_node(node : @compiler.TemplateNode, indent : Int) -> String {
 ///|
 fn render_conditional_branches(
   branches : Array[@compiler.ConditionalBranch],
-  indent : Int,
+  indent : Int32,
   force_inline : Bool,
 ) -> String {
   let rendered : Array[String] = []
@@ -243,7 +246,7 @@ fn render_conditional_branches(
 ///|
 fn render_template_element(
   element : @compiler.TemplateElement,
-  indent : Int,
+  indent : Int32,
   force_inline : Bool,
   extra_attrs : Array[String],
 ) -> String {
@@ -474,7 +477,7 @@ fn render_template_attr(attr : @compiler.TemplateAttr) -> String {
 }
 
 ///|
-fn format_indent(indent : Int) -> String {
+fn format_indent(indent : Int32) -> String {
   let sb = StringBuilder::new()
   for _ in 0..<indent {
     sb.write_char(' ')
@@ -525,7 +528,7 @@ fn escape_block_attr_value(source : String) -> String {
 }
 
 ///|
-fn leading_space_count(source : String) -> Int {
+fn leading_space_count(source : String) -> Int32 {
   let chars = source.to_array()
   let mut count = 0
   while count < chars.length() && chars[count] == ' ' {

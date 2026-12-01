@@ -2,8 +2,8 @@
 fn read_template_tag(
   source : String,
   chars : Array[Char],
-  start : Int,
-) -> (String, Array[ParsedTemplateAttr], Int, Bool) raise CompilerError {
+  start : Int32,
+) -> (String, Array[ParsedTemplateAttr], Int32, Bool) raise CompilerError {
   let mut cursor = start + 1
   let name_start = cursor
   while cursor < chars.length() && is_template_tag_name_char(chars[cursor]) {
@@ -46,9 +46,9 @@ fn read_template_tag(
 fn parse_template_attr(
   source : String,
   chars : Array[Char],
-  start : Int,
+  start : Int32,
   tag : String,
-) -> (ParsedTemplateAttr, Int) raise CompilerError {
+) -> (ParsedTemplateAttr, Int32) raise CompilerError {
   let mut cursor = start
   let name_start = cursor
   if cursor >= chars.length() ||
@@ -68,9 +68,9 @@ fn parse_template_attr(
     cursor += 1
     cursor = skip_ws(chars, cursor)
     let (value, next) = read_template_attr_value(source, chars, cursor)
-    ({ name, value, has_value: true }, next)
+    ({ name, value, has_value: true, }, next)
   } else {
-    ({ name, value: "true", has_value: false }, cursor)
+    ({ name, value: "true", has_value: false, }, cursor)
   }
 }
 
@@ -78,30 +78,37 @@ fn parse_template_attr(
 fn read_template_attr_value(
   source : String,
   chars : Array[Char],
-  start : Int,
-) -> (String, Int) raise CompilerError {
+  start : Int32,
+) -> (String, Int32) raise CompilerError {
   if start >= chars.length() {
     raise CompilerError::InvalidTemplate("expected attribute value")
   }
   if chars[start] == '"' || chars[start] == '\'' {
     let marker = chars[start]
+    let value = StringBuilder()
     let mut cursor = start + 1
+    let mut segment_start = cursor
     while cursor < chars.length() {
       if starts_template_multiline_string_line(chars, cursor) {
         cursor = skip_template_multiline_string_line(chars, cursor)
         continue
       }
       if chars[cursor] == '\\' {
+        if cursor + 1 < chars.length() && chars[cursor + 1] == marker {
+          value.write_string(
+            String::unsafe_substring(source, start=segment_start, end=cursor),
+          )
+          value.write_char(marker)
+          segment_start = cursor + 2
+        }
         cursor += 2
         continue
       }
       if chars[cursor] == marker {
-        return (
-          decode_html_entities(
-            String::unsafe_substring(source, start=start + 1, end=cursor),
-          ),
-          cursor + 1,
+        value.write_string(
+          String::unsafe_substring(source, start=segment_start, end=cursor),
         )
+        return (decode_html_entities(value.to_string()), cursor + 1)
       }
       cursor += 1
     }
@@ -124,12 +131,12 @@ fn read_template_attr_value(
 }
 
 ///|
-fn is_self_closing_value_boundary(chars : Array[Char], start : Int) -> Bool {
+fn is_self_closing_value_boundary(chars : Array[Char], start : Int32) -> Bool {
   chars[start] == '/' && start + 1 < chars.length() && chars[start + 1] == '>'
 }
 
 ///|
-fn skip_ws(chars : Array[Char], start : Int) -> Int {
+fn skip_ws(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start
   while cursor < chars.length() && is_space(chars[cursor]) {
     cursor += 1

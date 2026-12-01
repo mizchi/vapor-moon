@@ -196,9 +196,9 @@ fn is_scoped_style_disabled_value(value : String) -> Bool {
 fn read_start_tag(
   source : String,
   chars : Array[Char],
-  start : Int,
+  start : Int32,
   filename : String,
-) -> (String, Array[BlockAttr], Int, Bool)? raise CompilerError {
+) -> (String, Array[BlockAttr], Int32, Bool)? raise CompilerError {
   if chars[start] != '<' {
     return None
   }
@@ -256,7 +256,7 @@ fn read_start_tag(
 }
 
 ///|
-fn read_end_tag_name(chars : Array[Char], start : Int) -> (String, Int)? {
+fn read_end_tag_name(chars : Array[Char], start : Int32) -> (String, Int32)? {
   if start + 2 >= chars.length() ||
     chars[start] != '<' ||
     chars[start + 1] != '/' {
@@ -320,10 +320,10 @@ fn parse_block_attrs(
       cursor += 1
       cursor = skip_spaces(chars, cursor)
       let (value, next) = read_attr_value(header, chars, cursor, tag, filename)
-      attrs.push({ name, value: Some(value) })
+      attrs.push({ name, value: Some(value), })
       cursor = next
     } else {
-      attrs.push({ name, value: None })
+      attrs.push({ name, value: None, })
     }
   }
   attrs
@@ -333,10 +333,10 @@ fn parse_block_attrs(
 fn read_attr_value(
   source : String,
   chars : Array[Char],
-  start : Int,
+  start : Int32,
   tag : String,
   filename : String,
-) -> (String, Int) raise CompilerError {
+) -> (String, Int32) raise CompilerError {
   if start >= chars.length() {
     raise CompilerError::InvalidSfc(
       "expected attribute value in <\{tag}> start tag of \{filename}",
@@ -380,7 +380,7 @@ fn read_attr_value(
 ///|
 fn is_attr_value_self_closing_boundary(
   chars : Array[Char],
-  start : Int,
+  start : Int32,
 ) -> Bool {
   if chars[start] != '/' {
     return false
@@ -403,7 +403,7 @@ fn is_block_attr_name_continue_char(c : Char) -> Bool {
 }
 
 ///|
-fn skip_spaces(chars : Array[Char], start : Int) -> Int {
+fn skip_spaces(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start
   while cursor < chars.length() && is_block_space(chars[cursor]) {
     cursor += 1

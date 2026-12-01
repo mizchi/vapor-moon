@@ -80,7 +80,7 @@ fn parse_generic_params(
         "duplicate `generic` parameter \{name} in \{filename}",
       )
     }
-    result.push({ name, declaration })
+    result.push({ name, declaration, })
   }
   result
 }
@@ -187,7 +187,7 @@ fn split_generic_parts(source : String) -> Array[String] {
 }
 
 ///|
-fn find_top_level_char(source : String, target : Char) -> Int? {
+fn find_top_level_char(source : String, target : Char) -> Int32? {
   let chars = source.to_array()
   let mut cursor = 0
   let mut paren_depth = 0
@@ -215,10 +215,10 @@ fn find_top_level_char(source : String, target : Char) -> Int? {
 ///|
 fn update_generic_depths(
   current : Char,
-  paren_depth : Int,
-  bracket_depth : Int,
-  brace_depth : Int,
-) -> (Int, Int, Int) {
+  paren_depth : Int32,
+  bracket_depth : Int32,
+  brace_depth : Int32,
+) -> (Int32, Int32, Int32) {
   match current {
     '(' => (paren_depth + 1, bracket_depth, brace_depth)
     ')' => (dec_depth(paren_depth), bracket_depth, brace_depth)
@@ -231,7 +231,7 @@ fn update_generic_depths(
 }
 
 ///|
-fn dec_depth(value : Int) -> Int {
+fn dec_depth(value : Int32) -> Int32 {
   if value > 0 {
     value - 1
   } else {
@@ -270,7 +270,7 @@ fn is_identifier_literal(source : String) -> Bool {
 }
 
 ///|
-fn is_identifier_charcode(c : Int) -> Bool {
+fn is_identifier_charcode(c : Int32) -> Bool {
   (c >= 'a'.to_int() && c <= 'z'.to_int()) ||
   (c >= 'A'.to_int() && c <= 'Z'.to_int()) ||
   (c >= '0'.to_int() && c <= '9'.to_int()) ||

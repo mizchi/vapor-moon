@@ -168,7 +168,7 @@ test "rejects invalid template expressions with parser diagnostics" {
     #|<template><input v-model='name . get()' /></template>
   assert_eq(
     compile_error(source, "invalid/template_expr_diagnostic.mbtv"),
-    "InvalidTemplate(\"invalid template expression `name . get()` in invalid/template_expr_diagnostic.mbtv: Unexpected token here.\")",
+    "InvalidTemplate(\"invalid template expression `name . get()` in invalid/template_expr_diagnostic.mbtv: missing identifier after dot\")",
   )
 }
 
@@ -220,7 +220,7 @@ test "accepts directive expressions with escaped quote delimiters" {
       panic()
     }
   }
-  assert_true(output.client_code.contains("track(\\'x\\')"))
+  assert_true(output.client_code.contains("track('x')"))
 }
 
 ///|

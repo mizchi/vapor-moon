@@ -59,4 +59,4 @@ release:
       - any-glob-to-any-file:
           - ".github/workflows/release.yaml"
           - "CHANGELOG.md"
-          - "moon.mod.json"
+          - "moon.mod"

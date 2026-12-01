@@ -1,10 +1,10 @@
 ///|
 fn diagnostics_snapshot(source : String, filename : String) -> String {
-  diagnostics(source, filename~).to_string()
+  @tooling.diagnostics(source, filename~).to_string()
 }
 
 ///|
-fn find_offset(source : String, needle : String) -> Int {
+fn find_offset(source : String, needle : String) -> Int32 {
   let chars = source.to_array()
   let pattern = needle.to_array()
   let last = chars.length() - pattern.length()
@@ -26,7 +26,7 @@ fn find_offset(source : String, needle : String) -> Int {
 }
 
 ///|
-fn line_character_at(source : String, needle : String) -> (Int, Int) {
+fn line_character_at(source : String, needle : String) -> (Int32, Int32) {
   let start = find_offset(source, needle)
   let chars = source.to_array()
   let mut line = 0
@@ -45,7 +45,7 @@ fn line_character_at(source : String, needle : String) -> (Int, Int) {
 }
 
 ///|
-fn line_character_after(source : String, needle : String) -> (Int, Int) {
+fn line_character_after(source : String, needle : String) -> (Int32, Int32) {
   let (line, character) = line_character_at(source, needle)
   (line, character + needle.length())
 }
@@ -131,13 +131,13 @@ test "snapshot lsp hover and definition" {
     #|  </button>
     #|</template>
   inspect(
-    hover_at(source, 17, 13, filename="examples/macros.mbtv").to_string(),
+    @tooling.hover_at(source, 17, 13, filename="examples/macros.mbtv").to_string(),
     content=(
       #|Some({contents: props title : String, location: {filename: examples/macros.mbtv, span: {start: 262, end: 267}, range: {start: {line: 17, character: 13}, end_: {line: 17, character: 18}}}})
     ),
   )
   inspect(
-    definition_at(source, 16, 39, filename="examples/macros.mbtv").to_string(),
+    @tooling.definition_at(source, 16, 39, filename="examples/macros.mbtv").to_string(),
     content=(
       #|Some({name: save, location: {filename: examples/macros.mbtv, span: {start: 81, end: 85}, range: {start: {line: 7, character: 2}, end_: {line: 7, character: 6}}}})
     ),
@@ -161,19 +161,19 @@ test "lsp supports defineExpose members in script setup" {
     #|  <div>{{ current }}</div>
     #|</template>
   inspect(
-    hover_at(source, 7, 21, filename="examples/expose_hover.mbtv").to_string(),
+    @tooling.hover_at(source, 7, 21, filename="examples/expose_hover.mbtv").to_string(),
     content=(
       #|Some({contents: expose focus : Unit, location: {filename: examples/expose_hover.mbtv, span: {start: 121, end: 126}, range: {start: {line: 7, character: 21}, end_: {line: 7, character: 26}}}})
     ),
   )
   inspect(
-    definition_at(source, 7, 21, filename="examples/expose_hover.mbtv").to_string(),
+    @tooling.definition_at(source, 7, 21, filename="examples/expose_hover.mbtv").to_string(),
     content=(
       #|Some({name: focus, location: {filename: examples/expose_hover.mbtv, span: {start: 33, end: 38}, range: {start: {line: 2, character: 2}, end_: {line: 2, character: 7}}}})
     ),
   )
   inspect(
-    complete_at(source, 7, 21, filename="examples/expose_hover.mbtv").to_string(),
+    @tooling.complete_at(source, 7, 21, filename="examples/expose_hover.mbtv").to_string(),
     content=(
       #|[{label: focus, kind: expose, detail: expose focus : Unit, insert_text: focus}, {label: count, kind: expose, detail: expose count : Int, insert_text: count}]
     ),
@@ -198,7 +198,7 @@ test "hover does not bleed past the end of a symbol" {
     #|</template>
   let (line, character) = line_character_at(source, "title }}")
   assert_eq(
-    hover_at(
+    @tooling.hover_at(
       source,
       line,
       character + 5,
@@ -224,13 +224,13 @@ test "snapshot lsp completion" {
     #|  <button :title='props.' v-></button>
     #|</template>
   inspect(
-    complete_at(source, 10, 24, filename="examples/complete.mbtv").to_string(),
+    @tooling.complete_at(source, 10, 24, filename="examples/complete.mbtv").to_string(),
     content=(
       #|[{label: title, kind: props, detail: props title : String, insert_text: title}, {label: count, kind: props, detail: props count : Int, insert_text: count}]
     ),
   )
   inspect(
-    complete_at(source, 10, 28, filename="examples/complete.mbtv").to_string(),
+    @tooling.complete_at(source, 10, 28, filename="examples/complete.mbtv").to_string(),
     content=(
       #|[{label: v-if, kind: directive, detail: conditional rendering, insert_text: v-if}, {label: v-else-if, kind: directive, detail: conditional branch (requires preceding v-if), insert_text: v-else-if}, {label: v-else, kind: directive, detail: fallback branch (requires preceding v-if or v-else-if), insert_text: v-else}, {label: v-for, kind: directive, detail: list rendering, insert_text: v-for}, {label: v-show, kind: directive, detail: toggle visibility via CSS display, insert_text: v-show}, {label: v-unsafe-html, kind: directive, detail: render unsafe raw HTML content (no sanitization), insert_text: v-unsafe-html}, {label: v-model, kind: directive, detail: two-way binding (supported: text/checkbox/radio input, textarea, select, select multiple via Array[String], component modelValue; unsupported: file input (use @change + event.target.files), .number/.trim modifiers outside text inputs), insert_text: v-model}, {label: v-model:prop, kind: directive, detail: two-way binding to a named component prop (lowers to :prop + @update:prop; no modifiers yet), insert_text: v-model:prop}, {label: v-once, kind: directive, detail: render once (skip reactivity), insert_text: v-once}, {label: v-match, kind: directive, detail: pattern matching on an expression, insert_text: v-match}, {label: v-case, kind: directive, detail: match branch pattern (inside v-match), insert_text: v-case}, {label: v-default, kind: directive, detail: default match branch (inside v-match), insert_text: v-default}]
     ),
@@ -244,7 +244,7 @@ test "v-model completion detail mentions partial-support boundaries" {
     #|  <input v- />
     #|</template>
   let (line, character) = line_character_at(source, "v- />")
-  let completions = complete_at(
+  let completions = @tooling.complete_at(
     source,
     line,
     character + 2,
@@ -280,7 +280,7 @@ test "macro completion includes defineExpose" {
     #|<template><div /></template>
   let (line, character) = line_character_at(source, "defineEx")
   inspect(
-    complete_at(
+    @tooling.complete_at(
       source,
       line,
       character + 8,
@@ -311,7 +311,7 @@ test "resolved template refs inherit defineExpose members for hover and completi
   let (binding_line, binding_character) = line_character_at(
     source, "panel_ref).focus",
   )
-  let binding_hover = hover_at(
+  let binding_hover = @tooling.hover_at(
     source,
     binding_line,
     binding_character,
@@ -329,7 +329,7 @@ test "resolved template refs inherit defineExpose members for hover and completi
   let (member_line, member_character) = line_character_after(
     source, "resolve_template_ref(panel_ref).",
   )
-  let member_hover = hover_at(
+  let member_hover = @tooling.hover_at(
     source,
     member_line,
     member_character,
@@ -343,7 +343,7 @@ test "resolved template refs inherit defineExpose members for hover and completi
   let (complete_line, complete_character) = line_character_after(
     source, "let next = @vm_dom.resolve_template_ref(panel_ref).",
   )
-  let completions = complete_at(
+  let completions = @tooling.complete_at(
     source,
     complete_line,
     complete_character,
@@ -369,7 +369,7 @@ test "resolved template refs report unknown exposed members" {
     #|<template>
     #|  <ExposedPanel ref='panel' />
     #|</template>
-  let items = diagnostics(
+  let items = @tooling.diagnostics(
     source,
     filename="examples/template_ref_expose_invalid.mbtv",
   )
@@ -397,7 +397,7 @@ test "snapshot lsp event and binding completion" {
     source, "v-bind: />",
   )
   inspect(
-    complete_at(
+    @tooling.complete_at(
       source,
       event_line,
       event_character + 1,
@@ -408,7 +408,7 @@ test "snapshot lsp event and binding completion" {
     ),
   )
   inspect(
-    complete_at(
+    @tooling.complete_at(
       source,
       long_event_line,
       long_event_character + 5,
@@ -419,7 +419,7 @@ test "snapshot lsp event and binding completion" {
     ),
   )
   inspect(
-    complete_at(
+    @tooling.complete_at(
       source,
       bind_line,
       bind_character + 1,
@@ -430,7 +430,7 @@ test "snapshot lsp event and binding completion" {
     ),
   )
   inspect(
-    complete_at(
+    @tooling.complete_at(
       source,
       long_bind_line,
       long_bind_character + 7,
@@ -456,7 +456,7 @@ test "references include declaration and usage spans" {
     #|<template>
     #|  <h1>{{ props.title }}</h1>
     #|</template>
-  let refs = references_at(
+  let refs = @tooling.references_at(
     source,
     9,
     15,
@@ -466,7 +466,7 @@ test "references include declaration and usage spans" {
   assert_eq(refs[0].range.start.line, 2)
   assert_eq(refs[1].range.start.line, 9)
 
-  let refs_without_decl = references_at(
+  let refs_without_decl = @tooling.references_at(
     source,
     9,
     15,
@@ -485,7 +485,7 @@ test "slot shorthand completion suggests default slot forms" {
     #|</template>
   let (line, character) = line_character_at(source, "#def")
   inspect(
-    complete_at(
+    @tooling.complete_at(
       source,
       line,
       character + 4,
@@ -507,7 +507,8 @@ test "format document normalizes block spacing and template indentation" {
     #|<style scoped>
     #|.counter { color: red; }
     #|</style>
-  match format_document(source, filename="examples/format_basic.mbtv") {
+  match
+    @tooling.format_document(source, filename="examples/format_basic.mbtv") {
     Some(formatted) =>
       assert_eq(
         formatted,
@@ -542,7 +543,11 @@ test "format document preserves block attrs across script extern and style block
     #|<style scoped="false">
     #|.counter { color: red; }
     #|</style>
-  match format_document(source, filename="examples/format_block_attrs.mbtv") {
+  match
+    @tooling.format_document(
+      source,
+      filename="examples/format_block_attrs.mbtv",
+    ) {
     Some(formatted) => {
       assert_true(formatted.contains("<script extern>"))
       assert_true(formatted.contains("<style scoped=\"false\">"))
@@ -564,7 +569,10 @@ test "format document falls back to raw template for html comments" {
     #|  </div>
     #|</template>
   match
-    format_document(source, filename="examples/format_comment_fallback.mbtv") {
+    @tooling.format_document(
+      source,
+      filename="examples/format_comment_fallback.mbtv",
+    ) {
     Some(formatted) => assert_eq(formatted, source + "\n")
     None => panic()
   }
@@ -580,7 +588,10 @@ test "format document falls back to raw template for v-match blocks" {
     #|  </div>
     #|</template>
   match
-    format_document(source, filename="examples/format_match_fallback.mbtv") {
+    @tooling.format_document(
+      source,
+      filename="examples/format_match_fallback.mbtv",
+    ) {
     Some(formatted) => assert_eq(formatted, source + "\n")
     None => panic()
   }
@@ -595,7 +606,10 @@ test "formatting edit returns none for already formatted sources" {
     #|  </div>
     #|</template>
   assert_eq(
-    formatting_edit(source + "\n", filename="examples/format_noop.mbtv"),
+    @tooling.formatting_edit(
+      source + "\n",
+      filename="examples/format_noop.mbtv",
+    ),
     None,
   )
 }

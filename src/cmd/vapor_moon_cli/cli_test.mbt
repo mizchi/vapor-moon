@@ -1,7 +1,7 @@
 ///|
 fn command_test_dir(name : String) -> String {
   let cwd = @env.current_dir().unwrap_or(".")
-  let root = join_path(
+  let root = @vapor_moon_cli.join_path(
     cwd,
     ".vapor_moon_cmd_test_" + name + "_" + @env.now().to_string(),
   )
@@ -26,7 +26,7 @@ fn cleanup_command_test_tree(path : String) -> Unit {
   if is_dir {
     let entries = @fs.read_dir(path) catch { _ => [] }
     for entry in entries {
-      cleanup_command_test_tree(join_path(path, entry))
+      cleanup_command_test_tree(@vapor_moon_cli.join_path(path, entry))
     }
     ignore(@fs.remove_dir(path) catch { _ => () })
     return
@@ -36,11 +36,11 @@ fn cleanup_command_test_tree(path : String) -> Unit {
 
 ///|
 fn assert_contains_path(paths : Array[String], target : String) -> Unit raise {
-  assert_true(contains_string(paths, target))
+  assert_true(@vapor_moon_cli.contains_string(paths, target))
 }
 
 ///|
-fn find_offset(source : String, needle : String) -> Int {
+fn find_offset(source : String, needle : String) -> Int32 {
   let chars = source.to_array()
   let pattern = needle.to_array()
   let last = chars.length() - pattern.length()
@@ -62,7 +62,7 @@ fn find_offset(source : String, needle : String) -> Int {
 }
 
 ///|
-fn line_character_at(source : String, needle : String) -> (Int, Int) {
+fn line_character_at(source : String, needle : String) -> (Int32, Int32) {
   let start = find_offset(source, needle)
   let chars = source.to_array()
   let mut line = 0
@@ -82,7 +82,9 @@ fn line_character_at(source : String, needle : String) -> (Int, Int) {
 
 ///|
 test "generated output paths use sibling client server css files" {
-  let generated = generated_output_paths("/tmp/examples/Panel.mbtv")
+  let generated = @vapor_moon_cli.generated_output_paths(
+    "/tmp/examples/Panel.mbtv",
+  )
   assert_eq(generated.client, "/tmp/examples/Panel.client.mbt")
   assert_eq(generated.server, "/tmp/examples/Panel.server.mbt")
   assert_eq(generated.css, "/tmp/examples/Panel.css")
@@ -91,16 +93,16 @@ test "generated output paths use sibling client server css files" {
 ///|
 test "collect watch sources finds nested mbtv files only" {
   let root = command_test_dir("scan")
-  let nested = join_path(root, "nested")
+  let nested = @vapor_moon_cli.join_path(root, "nested")
   @fs.create_dir(nested) catch {
     _ => {
       cleanup_command_test_dir(root)
       panic()
     }
   }
-  let root_source = join_path(root, "Root.mbtv")
-  let nested_source = join_path(nested, "Child.mbtv")
-  let note = join_path(root, "note.txt")
+  let root_source = @vapor_moon_cli.join_path(root, "Root.mbtv")
+  let nested_source = @vapor_moon_cli.join_path(nested, "Child.mbtv")
+  let note = @vapor_moon_cli.join_path(root, "note.txt")
   @fs.write_string_to_file(
     root_source,
     "<template><div /></template>",
@@ -127,7 +129,7 @@ test "collect watch sources finds nested mbtv files only" {
       panic()
     }
   }
-  let sources = collect_watch_sources(root) catch {
+  let sources = @vapor_moon_cli.collect_watch_sources(root) catch {
     _ => {
       cleanup_command_test_dir(root)
       panic()
@@ -142,7 +144,7 @@ test "collect watch sources finds nested mbtv files only" {
 ///|
 test "write compile outputs persists generated files beside source" {
   let root = command_test_dir("write")
-  let source_path = join_path(root, "Widget.mbtv")
+  let source_path = @vapor_moon_cli.join_path(root, "Widget.mbtv")
   let source =
     #|<template>
     #|  <div class="widget">ok</div>
@@ -153,13 +155,13 @@ test "write compile outputs persists generated files beside source" {
       panic()
     }
   }
-  write_compile_outputs(source_path, output) catch {
+  @vapor_moon_cli.write_compile_outputs(source_path, output) catch {
     _ => {
       cleanup_command_test_dir(root)
       panic()
     }
   }
-  let generated = generated_output_paths(source_path)
+  let generated = @vapor_moon_cli.generated_output_paths(source_path)
   let client = @fs.read_file_to_string(generated.client, encoding="utf8") catch {
     _ => {
       cleanup_command_test_dir(root)
@@ -181,7 +183,7 @@ test "write compile outputs persists generated files beside source" {
   assert_eq(client, output.client_code)
   assert_eq(server, output.server_code)
   assert_eq(css, output.css_output)
-  remove_generated_outputs(source_path)
+  @vapor_moon_cli.remove_generated_outputs(source_path)
   assert_false(@fs.path_exists(generated.client))
   assert_false(@fs.path_exists(generated.server))
   assert_false(@fs.path_exists(generated.css))
@@ -203,7 +205,7 @@ test "query references renders declaration and usage locations" {
     #|  <h1>{{ props.title }}</h1>
     #|</template>
   let (line, character) = line_character_at(source, "title }}</h1>")
-  let output = query_references(
+  let output = @vapor_moon_cli.query_references(
     source,
     "examples/references_props.mbtv",
     line.to_string(),
@@ -222,7 +224,9 @@ test "query format prints formatted document" {
     #|let count = 1
     #|</script>
     #|<template><div><span>{{ count }}</span></div></template>
-  let output = query_format(source, "examples/format_basic.mbtv")
+  let output = @vapor_moon_cli.query_format(
+    source, "examples/format_basic.mbtv",
+  )
   assert_true(
     output.contains("<template>\n  <div>\n    <span>{{ count }}</span>"),
   )
@@ -231,9 +235,9 @@ test "query format prints formatted document" {
 
 ///|
 test "parse cli bool accepts explicit false spellings" {
-  assert_false(parse_cli_bool("false"))
-  assert_false(parse_cli_bool("0"))
-  assert_false(parse_cli_bool("no"))
-  assert_true(parse_cli_bool("true"))
-  assert_true(parse_cli_bool("unexpected"))
+  assert_false(@vapor_moon_cli.parse_cli_bool("false"))
+  assert_false(@vapor_moon_cli.parse_cli_bool("0"))
+  assert_false(@vapor_moon_cli.parse_cli_bool("no"))
+  assert_true(@vapor_moon_cli.parse_cli_bool("true"))
+  assert_true(@vapor_moon_cli.parse_cli_bool("unexpected"))
 }

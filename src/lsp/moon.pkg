@@ -1,13 +1,13 @@
 import {
-  "mizchi/js/core" @js,
-  "mizchi/js/node/buffer" @buffer,
-  "mizchi/js/node/fs" @node_fs,
-  "mizchi/js/node/process" @process,
-  "mizchi/js/node/stream" @stream,
-  "mizchi/js/node/tty" @tty,
-  "moonbitlang/core/strconv" @strconv,
+  "mizchi/js_core" @js,
+  "mizchi/js_node/buffer",
+  "mizchi/js_node/fs" @node_fs,
+  "mizchi/js_node/process",
+  "mizchi/js_node/stream",
+  "mizchi/js_node/tty",
+  "moonbitlang/core/string",
   "ubugeeei/vapor_moon/src/compiler/common" @compiler_common,
-  "ubugeeei/vapor_moon/src/tooling" @tooling,
+  "ubugeeei/vapor_moon/src/tooling",
 }
 
 supported_targets = "js"

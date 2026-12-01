@@ -70,7 +70,7 @@ fn ToolingDocument::find_contract_type_name(
 fn ToolingDocument::find_record_body_span(
   self : ToolingDocument,
   search_span : @compiler.SourceSpan,
-  start_offset : Int,
+  start_offset : Int32,
 ) -> @compiler.SourceSpan? {
   let chars = self.chars
   let mut cursor = start_offset
@@ -89,7 +89,7 @@ fn ToolingDocument::find_record_body_span(
     } else if chars[cursor] == '}' {
       depth -= 1
       if depth == 0 {
-        return Some({ start: body_start, end: cursor })
+        return Some({ start: body_start, end: cursor, })
       }
     }
     cursor += 1

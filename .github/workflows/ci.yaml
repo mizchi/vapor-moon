@@ -12,15 +12,15 @@ permissions:
 
 env:
   MOONBIT_VERSION: latest
-  MOONBIT_EXPECTED_VERSION: "0.1.20260512"
+  MOONBIT_EXPECTED_VERSION: "0.1.20261126"
   # SHA-256 is pinned per host. These top-level values are the Linux
   # (linux-x86_64) sums used by the non-matrix jobs (check-js, e2e,
   # release). The matrix `check-native-matrix` job below overrides them
   # per-OS so macOS gets its own pin too. To bump these on a future
   # toolchain version, re-run CI once with empty values and read the
   # SHA-256 the setup-moonbit action prints as a workflow notice.
-  MOONBIT_ARCHIVE_SHA256: "2c3a5af2020c9ceb3fe11e6457e647a215846d97d71c8e784b3d0a7c8cfc606b"
-  MOONBIT_CORE_SHA256: "c68ba56201bd8d99db442b6df599c2c217b0528edec7d6de6e871b6e589c502e"
+  MOONBIT_ARCHIVE_SHA256: "113527a9037fe12e463e6ac1e7698116bf703730243096328e4ac7e2774307c0"
+  MOONBIT_CORE_SHA256: "a3f7d82f1195e28ad9aad7b9b8b4cbca490cbf8146b306a376ea3beba4173751"
   NODE_VERSION: "24"
   PNPM_VERSION: "10"
 
@@ -42,15 +42,15 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            archive-sha256: "2c3a5af2020c9ceb3fe11e6457e647a215846d97d71c8e784b3d0a7c8cfc606b"
-            core-sha256: "c68ba56201bd8d99db442b6df599c2c217b0528edec7d6de6e871b6e589c502e"
+            archive-sha256: "113527a9037fe12e463e6ac1e7698116bf703730243096328e4ac7e2774307c0"
+            core-sha256: "a3f7d82f1195e28ad9aad7b9b8b4cbca490cbf8146b306a376ea3beba4173751"
           - os: macos-latest
             # macOS uses a different platform archive but the same
             # bundled core. Both are sourced from the workflow notices
             # printed by the setup-moonbit action — see CONTRIBUTING.md
             # "Pinning a new CI platform" for the rotation procedure.
-            archive-sha256: "e4eb64a5eb8270e8bc62825554438c325566e641c7089e2f3bf564e9184331b9"
-            core-sha256: "c68ba56201bd8d99db442b6df599c2c217b0528edec7d6de6e871b6e589c502e"
+            archive-sha256: "c0d96efba88ba40f59c0e08fb97dd4a8a44e09c17591536817aea4873351394a"
+            core-sha256: "a3f7d82f1195e28ad9aad7b9b8b4cbca490cbf8146b306a376ea3beba4173751"
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -64,7 +64,7 @@ jobs:
           archive-sha256: ${{ matrix.archive-sha256 }}
           core-sha256: ${{ matrix.core-sha256 }}
       - name: Moon check
-        run: moon check --deny-warn --warn-list -deprecated_syntax-deprecated --target native 2> >(grep -v 'WARN Duplicate alias' >&2)
+        run: moon check --deny-warn --warn-list=-deprecated_syntax-deprecated --target native 2> >(grep -v 'WARN Duplicate alias' >&2)
       - name: Moon fmt drift guard
         # Run once on the ubuntu leg only — moon fmt is deterministic
         # across platforms, so the second OS would just duplicate the
@@ -115,7 +115,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Moon check
-        run: moon check --deny-warn --warn-list -deprecated_syntax-deprecated --target js 2> >(grep -v 'WARN Duplicate alias' >&2)
+        run: moon check --deny-warn --warn-list=-deprecated_syntax-deprecated --target js 2> >(grep -v 'WARN Duplicate alias' >&2)
       - name: JS LSP tests
         run: |
           moon build --target js src/lsp
@@ -180,12 +180,12 @@ jobs:
         run: |
           node -e "const pkg = require('./package.json'); if (!pkg.contributes?.languages?.length || !pkg.contributes?.grammars?.length) process.exit(1); for (const field of ['repository','bugs','homepage','keywords']) { if (!pkg[field]) { console.error('missing field: '+field); process.exit(1); } }"
         working-directory: editors/vscode
-      - name: Verify VS Code extension version tracks moon.mod.json
+      - name: Verify VS Code extension version tracks moon.mod
         run: |
-          mod_version="$(grep -m1 '"version"' moon.mod.json | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
+          mod_version="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/p' moon.mod)"
           ext_version="$(node -p "require('./editors/vscode/package.json').version")"
           if [ "$mod_version" != "$ext_version" ]; then
-            echo "moon.mod.json version $mod_version differs from VS Code extension version $ext_version" >&2
+            echo "moon.mod version $mod_version differs from VS Code extension version $ext_version" >&2
             exit 1
           fi
       - name: Package VS Code extension

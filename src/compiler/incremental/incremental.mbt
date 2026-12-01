@@ -87,7 +87,7 @@ pub fn IncrementalCompiler::new() -> IncrementalCompiler {
     }
   })
   compile_query.register(rt)
-  { db, file_sources, sfc_query, template_query, css_query, compile_query }
+  { db, file_sources, sfc_query, template_query, css_query, compile_query, }
 }
 
 ///|

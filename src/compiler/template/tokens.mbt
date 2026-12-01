@@ -86,9 +86,9 @@ fn visit_template_tokens(
 ///|
 fn visit_template_interpolation(
   source : String,
-  start : Int,
+  start : Int32,
   visitor : TemplateTokenVisitor,
-) -> Int raise CompilerError {
+) -> Int32 raise CompilerError {
   match find_interpolation_close(source, start) {
     Some(close) => {
       let expr = String::unsafe_substring(source, start=start + 2, end=close)
@@ -111,8 +111,8 @@ fn visit_template_interpolation(
 fn read_template_end_tag(
   source : String,
   chars : Array[Char],
-  start : Int,
-) -> (String, Int) raise CompilerError {
+  start : Int32,
+) -> (String, Int32) raise CompilerError {
   let mut cursor = start + 2
   cursor = skip_ws(chars, cursor)
   let name_start = cursor
@@ -133,7 +133,7 @@ fn read_template_end_tag(
 }
 
 ///|
-fn is_comment_open(chars : Array[Char], start : Int) -> Bool {
+fn is_comment_open(chars : Array[Char], start : Int32) -> Bool {
   start + 3 < chars.length() &&
   chars[start] == '<' &&
   chars[start + 1] == '!' &&
@@ -142,7 +142,7 @@ fn is_comment_open(chars : Array[Char], start : Int) -> Bool {
 }
 
 ///|
-fn is_end_tag_open(chars : Array[Char], start : Int) -> Bool {
+fn is_end_tag_open(chars : Array[Char], start : Int32) -> Bool {
   if !(start + 1 < chars.length() &&
     chars[start] == '<' &&
     chars[start + 1] == '/') {
@@ -154,19 +154,19 @@ fn is_end_tag_open(chars : Array[Char], start : Int) -> Bool {
 }
 
 ///|
-fn is_interpolation_open(chars : Array[Char], start : Int) -> Bool {
+fn is_interpolation_open(chars : Array[Char], start : Int32) -> Bool {
   start + 1 < chars.length() && chars[start] == '{' && chars[start + 1] == '{'
 }
 
 ///|
-fn is_template_markup_open(chars : Array[Char], start : Int) -> Bool {
+fn is_template_markup_open(chars : Array[Char], start : Int32) -> Bool {
   is_comment_open(chars, start) ||
   is_end_tag_open(chars, start) ||
   is_start_tag_open(chars, start)
 }
 
 ///|
-fn is_start_tag_open(chars : Array[Char], start : Int) -> Bool {
+fn is_start_tag_open(chars : Array[Char], start : Int32) -> Bool {
   start + 1 < chars.length() &&
   chars[start] == '<' &&
   is_template_name_start_char(chars[start + 1])

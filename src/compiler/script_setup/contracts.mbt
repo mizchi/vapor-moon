@@ -14,7 +14,7 @@ fn ScriptSetupSource::parse_contract_type_decl(
       Some(self.parse_contract_type_fields(field_decls))
     _ => None
   }
-  { name: type_decl.tycon, fields }
+  { name: type_decl.tycon, fields, }
 }
 
 ///|
@@ -122,7 +122,7 @@ fn is_unit_type_name(
 }
 
 ///|
-fn[T] list_length(values : @list.List[T]) -> Int {
+fn[T] list_length(values : @list.List[T]) -> Int32 {
   let mut count = 0
   for _ in values {
     count += 1

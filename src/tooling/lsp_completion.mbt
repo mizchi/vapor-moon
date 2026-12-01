@@ -121,7 +121,7 @@ fn prefixed_completion_items(
     if !entry.has_prefix(prefix) {
       continue
     }
-    items.push({ label: entry, kind, detail, insert_text: entry })
+    items.push({ label: entry, kind, detail, insert_text: entry, })
   }
   items
 }

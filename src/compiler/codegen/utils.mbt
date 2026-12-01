@@ -58,7 +58,7 @@ pub fn pascal_case(name : String) -> String {
 
 ///|
 pub fn hash_string(source : String) -> String {
-  let mut hash : UInt = 5381
+  let mut hash : UInt32 = 5381
   for ch in source {
     hash = (hash << 5) + hash + ch.to_uint()
   }
@@ -66,19 +66,19 @@ pub fn hash_string(source : String) -> String {
 }
 
 ///|
-fn indent_block(text : String, width : Int) -> String {
+fn indent_block(text : String, width : Int32) -> String {
   let lines = text.split("\n").map(fn(line) { line.to_string() }).collect()
   let prefix = spaces(width)
   lines.map(fn(line) { prefix + line }).join("\n")
 }
 
 ///|
-fn indent_text(text : String, width : Int) -> String {
+fn indent_text(text : String, width : Int32) -> String {
   spaces(width) + text
 }
 
 ///|
-fn spaces(width : Int) -> String {
+fn spaces(width : Int32) -> String {
   let sb = StringBuilder::new()
   for _ in 0..<width {
     sb.write_char(' ')
@@ -215,7 +215,7 @@ fn scope_css_rules(css : String, scope_id : String) -> String {
 }
 
 ///|
-fn read_css_block(source : String, open_brace_index : Int) -> (String, Int) {
+fn read_css_block(source : String, open_brace_index : Int32) -> (String, Int32) {
   let mut index = open_brace_index + 1
   let mut depth = 1
   let mut in_string : UInt16? = None
@@ -341,9 +341,9 @@ priv struct ScopedSelector {
 fn rewrite_scoped_selector(selector : String) -> ScopedSelector {
   let normalized = rewrite_scoped_pseudo_functions(selector).trim().to_owned()
   if selector_is_pure_pseudo(selector, ":global") {
-    { selector: normalized, unscoped: true }
+    { selector: normalized, unscoped: true, }
   } else {
-    { selector: normalized, unscoped: false }
+    { selector: normalized, unscoped: false, }
   }
 }
 
@@ -385,7 +385,7 @@ fn rewrite_scoped_pseudo_functions(selector : String) -> String {
 }
 
 ///|
-fn scoped_pseudo_name_at(selector : String, index : Int) -> String? {
+fn scoped_pseudo_name_at(selector : String, index : Int32) -> String? {
   if selector_has_prefix_at(selector, ":deep(", index) {
     Some(":deep")
   } else if selector_has_prefix_at(selector, ":global(", index) {
@@ -413,7 +413,7 @@ fn selector_is_pure_pseudo(selector : String, pseudo : String) -> Bool {
 fn selector_has_prefix_at(
   selector : String,
   prefix : String,
-  index : Int,
+  index : Int32,
 ) -> Bool {
   if index + prefix.length() > selector.length() {
     return false
@@ -423,7 +423,7 @@ fn selector_has_prefix_at(
 }
 
 ///|
-fn matching_close_paren(selector : String, open_index : Int) -> Int? {
+fn matching_close_paren(selector : String, open_index : Int32) -> Int32? {
   if open_index >= selector.length() || selector[open_index] != '(' {
     return None
   }
@@ -470,7 +470,7 @@ fn normalize_selector_spacing(selector : String) -> String {
 }
 
 ///|
-fn skip_css_ignored(source : String, start : Int) -> Int {
+fn skip_css_ignored(source : String, start : Int32) -> Int32 {
   let mut index = start
   while index < source.length() {
     let ch = source[index]
@@ -484,7 +484,7 @@ fn skip_css_ignored(source : String, start : Int) -> Int {
 }
 
 ///|
-fn skip_css_comment(source : String, start : Int) -> Int {
+fn skip_css_comment(source : String, start : Int32) -> Int32 {
   let mut index = start + 2
   while index + 1 < source.length() {
     if source[index] == '*' && source[index + 1] == '/' {

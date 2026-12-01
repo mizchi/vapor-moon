@@ -1,10 +1,8 @@
 import {
   "ubugeeei/vapor_moon/src/cmd/vapor_moon_cli" @cli,
-  "moonbitlang/core/env" @env,
+  "moonbitlang/core/env",
 }
 
 supported_targets = "native"
 
-options(
-  "is-main": true,
-)
+pkgtype(kind: "executable")

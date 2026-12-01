@@ -3,14 +3,16 @@
 
 ///|
 /// Symbol surfaced to editors for outline views and quick navigation.
+#derive(Eq, Show)
 pub struct ToolingSymbol {
   name : String
   kind : String
   span : @compiler.SourceSpan
-} derive(Eq, Show)
+}
 
 ///|
 /// Aggregated semantic summary consumed by CLI tooling and the LSP layer.
+#derive(Eq, Show)
 pub struct ToolingAnalysis {
   symbols : Array[ToolingSymbol]
   expressions : Array[String]
@@ -23,7 +25,10 @@ pub struct ToolingAnalysis {
   emits : Array[String]
   expose_binding : String?
   expose : Array[String]
-} derive(Eq, Show)
+}
+
+///|
+pub extend ToolingAnalysis with Show::{to_string}
 
 ///|
 /// Analyzer scoped to one source document.
@@ -37,7 +42,7 @@ priv struct ToolingAnalyzer {
 /// Failures are converted into `diagnostics` so editor features can degrade gently.
 pub fn analyze(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> ToolingAnalysis {
   ToolingAnalyzer::new(source, filename).analyze()
 }
@@ -45,7 +50,7 @@ pub fn analyze(
 ///|
 /// Create an analyzer scoped to one source document.
 fn ToolingAnalyzer::new(source : String, filename : String) -> ToolingAnalyzer {
-  { source, filename }
+  { source, filename, }
 }
 
 ///|
@@ -155,7 +160,7 @@ fn ToolingAnalyzer::block_symbols(
         (name, "block")
       }
     }
-    symbols.push({ name, kind, span: block.span })
+    symbols.push({ name, kind, span: block.span, })
   }
   symbols
 }

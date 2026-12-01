@@ -26,7 +26,7 @@ If you prefer not to use Nix, install the tools manually:
 
 | Tool | Version | Used for |
 | --- | --- | --- |
-| [MoonBit CLI](https://www.moonbitlang.com/) | `0.1.20260512` (CI pin) | Compiler, tooling, and tests. The `.github/actions/setup-moonbit` action also pins SHA-256 of the toolchain archive. |
+| [MoonBit CLI](https://www.moonbitlang.com/) | `0.1.20261126` (CI pin) | Compiler, tooling, and tests. The `.github/actions/setup-moonbit` action also pins SHA-256 of the toolchain archive. |
 | [Node.js](https://nodejs.org/) | `24.x` | LSP smoke test, VS Code extension, Playwright E2E suite, Vite+ plugin. |
 | [pnpm](https://pnpm.io/) | `10.x` | Workspace root + every JS package. |
 | [Rust toolchain](https://rustup.rs/) | stable | Building the Zed extension (`editors/zed`). |
@@ -118,7 +118,7 @@ When opening a PR, make sure:
 - [ ] If user-visible behavior changed, `CHANGELOG.md` `[Unreleased]` is updated.
 - [ ] If the change affects the VS Code extension manifest or version, the
       lockfile and `editors/vscode/package.json` are in sync with
-      `moon.mod.json`.
+      `moon.mod`.
 
 ## Backlog management
 
@@ -149,7 +149,7 @@ archive per matrix leg. When adding a new platform (e.g. `windows-latest`,
 ## Releasing
 
 1. Bump `version` in all of these so they stay in sync:
-   - `moon.mod.json`
+   - `moon.mod`
    - `src/compiler/common/version.mbt` (the `VERSION` constant)
    - `editors/vscode/package.json` and `editors/vscode/package-lock.json`
    - `editors/zed/extension.toml`, `editors/zed/Cargo.toml`, and the

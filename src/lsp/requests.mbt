@@ -8,7 +8,7 @@ pub struct RequestMessage {
 
 ///|
 /// Decode one JSON-RPC request body into the internal request representation.
-pub fn decode_request(body : String) -> Result[RequestMessage, (Int, String)] {
+pub fn decode_request(body : String) -> Result[RequestMessage, (Int32, String)] {
   match parse_json(body) {
     Ok(value) => decode_request_value(value)
     Err(message) =>
@@ -72,7 +72,7 @@ pub fn request_change_text(params : @js.Any?) -> String? {
 
 ///|
 /// Extract `(uri, line, character)` from params used by hover/definition/completion.
-pub fn request_document_position(params : @js.Any?) -> (String, Int, Int)? {
+pub fn request_document_position(params : @js.Any?) -> (String, Int32, Int32)? {
   match params_object(params) {
     Some(params) =>
       match
@@ -116,7 +116,7 @@ pub fn request_include_declaration(params : @js.Any?) -> Bool {
 /// Validate the JSON-RPC envelope and build a `RequestMessage`.
 fn decode_request_value(
   value : @js.Any,
-) -> Result[RequestMessage, (Int, String)] {
+) -> Result[RequestMessage, (Int32, String)] {
   guard @js.is_object(value) else {
     return Err((-32600, "JSON-RPC payload must be an object"))
   }

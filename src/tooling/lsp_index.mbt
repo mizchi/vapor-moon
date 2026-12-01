@@ -3,10 +3,11 @@
 
 ///|
 /// Distinguishes direct macro access from accesses that go through `resolve_template_ref`.
+#derive(Eq)
 priv enum ToolingBindingAccessMode {
   Direct
   ResolveTemplateRef
-} derive(Eq)
+}
 
 ///|
 /// Definition site for one contract field that can appear in hover/definition results.
@@ -118,9 +119,15 @@ fn ToolingIndexBuilder::build(self : ToolingIndexBuilder) -> ToolingIndex {
       self.diagnostics.push({
         severity: "error",
         message: err.to_string(),
-        location: self.document.location_from_span({ start: 0, end: 0 }),
+        location: self.document.location_from_span({ start: 0, end: 0, }),
       })
-      return self.finish()
+      match err {
+        @compiler_common.CompilerError::InvalidScriptSetup(_) =>
+          @compiler.parse_sfc(source, filename~, recover_script_setup=true) catch {
+            _ => return self.finish()
+          }
+        _ => return self.finish()
+      }
     }
   }
   let template = @compiler.parse_template(doc.template) catch {
@@ -480,7 +487,7 @@ fn register_static_template_ref_target(
   ref_name : String,
   next_target : (String, Array[@compiler.MacroField]),
 ) -> Unit {
-  let next = { ref_name, type_name: next_target.0, fields: next_target.1 }
+  let next = { ref_name, type_name: next_target.0, fields: next_target.1, }
   for i in 0..<targets.length() {
     if targets[i].ref_name == ref_name {
       targets[i] = merge_static_template_ref_target(targets[i], next)
@@ -500,7 +507,7 @@ fn merge_static_template_ref_target(
     macro_fields_equal(current.fields, next_.fields) {
     return current
   }
-  { ref_name: current.ref_name, type_name: "@js_dom.Element", fields: [] }
+  { ref_name: current.ref_name, type_name: "@js_dom.Element", fields: [], }
 }
 
 ///|

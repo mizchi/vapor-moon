@@ -19,9 +19,12 @@ priv struct ScriptSetupContractAnalysis {
 pub fn analyze_script_setup(
   source : String,
   filename : String,
+  recover_parse_errors~ : Bool = false,
 ) -> ScriptSetupInfo raise CompilerError {
   let source = ScriptSetupSource::new(source, filename)
-  let (ir, contract_types) = source.parse_module_with_contracts()
+  let (ir, contract_types) = source.parse_module_with_contracts(
+    recover_parse_errors~,
+  )
   let resolver = ScriptSetupContractResolver::new(filename, contract_types)
   let contracts = ir.analyze_contracts(resolver)
   let lowered = ir.lowered()
@@ -52,7 +55,7 @@ pub fn analyze_script_extern(
   let (ir, _) = source.parse_module_with_contracts()
   ir.validate_script_extern(filename)
   let transformed = ir.render(false)
-  { source: transformed, transformed, import_entries: ir.import_entries() }
+  { source: transformed, transformed, import_entries: ir.import_entries(), }
 }
 
 ///|
@@ -286,8 +289,8 @@ fn ScriptSetupModule::lowered(self : ScriptSetupModule) -> ScriptSetupModule {
 ///|
 fn ScriptSetupExpression::lower(
   self : ScriptSetupExpression,
-  use_id_index : Int,
-) -> (ScriptSetupExpression, Int) {
+  use_id_index : Int32,
+) -> (ScriptSetupExpression, Int32) {
   match self {
     RawExpr(_) => (self, use_id_index)
     MacroExpr(macro_) =>

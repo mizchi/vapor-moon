@@ -7,7 +7,7 @@ pub struct MessageBuffer {
 ///|
 /// Create an empty message buffer for the stdio transport.
 pub fn MessageBuffer::new() -> MessageBuffer {
-  { pending: @buffer.Buffer::alloc(0) }
+  { pending: @buffer.Buffer::alloc(0), }
 }
 
 ///|
@@ -55,7 +55,7 @@ fn MessageBuffer::drain_messages(self : MessageBuffer) -> Array[String] {
 
 ///|
 /// Parse the next complete message body from the pending byte buffer.
-fn next_message(pending : @buffer.Buffer) -> (String, Int)? {
+fn next_message(pending : @buffer.Buffer) -> (String, Int32)? {
   match find_header_end(pending) {
     Some((header_end, separator_length)) => {
       let header_text = pending.toString(end=header_end)
@@ -78,7 +78,7 @@ fn next_message(pending : @buffer.Buffer) -> (String, Int)? {
 
 ///|
 /// Find the boundary between LSP headers and the message body.
-fn find_header_end(pending : @buffer.Buffer) -> (Int, Int)? {
+fn find_header_end(pending : @buffer.Buffer) -> (Int32, Int32)? {
   let header = @buffer.Buffer::from_string("\r\n\r\n")
   let index = pending.indexOf(header.as_any())
   if index >= 0 {
@@ -95,7 +95,7 @@ fn find_header_end(pending : @buffer.Buffer) -> (Int, Int)? {
 
 ///|
 /// Read the `Content-Length` header from a decoded header block.
-fn parse_content_length(header_text : String) -> Int? {
+fn parse_content_length(header_text : String) -> Int32? {
   for raw_line in header_text.split("\n") {
     let line = raw_line.trim(char_set=" \r")
     if line.to_lower().has_prefix("content-length:") {
@@ -104,7 +104,7 @@ fn parse_content_length(header_text : String) -> Int? {
         return None
       }
       let value = parts[1].trim(char_set=" ").to_string()
-      let parsed = @strconv.parse_int(value) catch { _ => return None }
+      let parsed = @string.parse_int(value) catch { _ => return None }
       return Some(parsed)
     }
   }

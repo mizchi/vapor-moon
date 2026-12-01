@@ -5,11 +5,11 @@ fn assert_trimmed_eq(actual : String, expected : String) -> Unit raise {
 
 ///|
 test "client helpers sanitize names consistently" {
-  let path = client_module_path("Hero Banner!")
-  let element = client_element_name("Hero Banner!")
-  let scope_id = make_scope_id("Hero Banner!")
-  let id = use_id("Hero Banner!", 3)
-  let ref_ : TemplateRef[Int] = use_template_ref("root")
+  let path = @runtime.client_module_path("Hero Banner!")
+  let element = @runtime.client_element_name("Hero Banner!")
+  let scope_id = @runtime.make_scope_id("Hero Banner!")
+  let id = @runtime.use_id("Hero Banner!", 3)
+  let ref_ : @runtime.TemplateRef[Int32] = @runtime.use_template_ref("root")
 
   assert_true(path.has_prefix("/_vapor_moon/Hero_Banner_"))
   assert_true(path.has_suffix(".js"))
@@ -26,9 +26,9 @@ test "client helpers sanitize names consistently" {
 
 ///|
 test "props_to_json escapes strings and preserves literals" {
-  assert_eq(props_to_json([]), "{}")
+  assert_eq(@runtime.props_to_json([]), "{}")
   assert_eq(
-    props_to_json([
+    @runtime.props_to_json([
       ("title", "hello"),
       ("count", "42"),
       ("enabled", "true"),
@@ -53,7 +53,7 @@ test "scope_css scopes nested media rules and preserves keyframes" {
     #|}
 
   assert_trimmed_eq(
-    scope_css(source, "vm-123"),
+    @runtime.scope_css(source, "vm-123"),
     (
       #|[data-vm-scope="vm-123"] .box, [data-vm-scope="vm-123"] .card { color: red; }
       #|@media (max-width: 768px) { [data-vm-scope="vm-123"] .box, [data-vm-scope="vm-123"] .card { color: blue; } }
@@ -77,7 +77,7 @@ test "scope_css rewrites deep global slotted and supports selectors" {
     #|}
 
   assert_trimmed_eq(
-    scope_css(source, "vm-vize"),
+    @runtime.scope_css(source, "vm-vize"),
     (
       #|[data-vm-scope="vm-vize"] .wrapper .child { color: red; }
       #|[data-vm-scope="vm-vize"] .wrapper .child .grandchild { font-weight: bold; }
@@ -92,17 +92,28 @@ test "scope_css rewrites deep global slotted and supports selectors" {
 
 ///|
 test "show_style merges hidden state into base styles" {
-  assert_eq(show_style(false, ""), "display: none;")
-  assert_eq(show_style(false, "color: red"), "color: red; display: none;")
-  assert_eq(show_style(false, "color: red;"), "color: red; display: none;")
-  assert_eq(show_style(true, "  color: red  "), "color: red")
+  assert_eq(@runtime.show_style(false, ""), "display: none;")
+  assert_eq(
+    @runtime.show_style(false, "color: red"),
+    "color: red; display: none;",
+  )
+  assert_eq(
+    @runtime.show_style(false, "color: red;"),
+    "color: red; display: none;",
+  )
+  assert_eq(@runtime.show_style(true, "  color: red  "), "color: red")
 }
 
 ///|
 test "merge helpers ignore blank segments" {
-  assert_eq(merge_class_names(["panel", " ", "accent  ", ""]), "panel accent")
   assert_eq(
-    merge_styles(["display: flex", " ", "color: red;", "\nbackground: blue\n"]),
+    @runtime.merge_class_names(["panel", " ", "accent  ", ""]),
+    "panel accent",
+  )
+  assert_eq(
+    @runtime.merge_styles([
+      "display: flex", " ", "color: red;", "\nbackground: blue\n",
+    ]),
     "display: flex; color: red; background: blue;",
   )
 }

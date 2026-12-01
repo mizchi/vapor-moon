@@ -1,6 +1,6 @@
 ///|
 test "parse template decodes html entities in text and attrs" {
-  let nodes = parse_template(
+  let nodes = @template.parse_template(
     "<div title='&lt;&amp;&gt;&quot;&#39;&#47;&#65;&#x41;'>&lt;&amp;&gt;&quot;&#39;&#47;&#65;&#x41;</div>",
   )
 
@@ -24,7 +24,9 @@ test "parse template decodes html entities in text and attrs" {
 
 ///|
 test "parse template decodes html entities inside directive expressions" {
-  let nodes = parse_template("<div v-if='token == \"&amp;\"'>ok</div>")
+  let nodes = @template.parse_template(
+    "<div v-if='token == \"&amp;\"'>ok</div>",
+  )
 
   assert_eq(nodes.length(), 1)
   match nodes[0] {
@@ -42,7 +44,9 @@ test "parse template decodes html entities inside directive expressions" {
 
 ///|
 test "parse template keeps unknown or unterminated entities literal" {
-  let nodes = parse_template("<div title='&madeup; &amp'>x &madeup; &amp</div>")
+  let nodes = @template.parse_template(
+    "<div title='&madeup; &amp'>x &madeup; &amp</div>",
+  )
 
   assert_eq(nodes.length(), 1)
   match nodes[0] {

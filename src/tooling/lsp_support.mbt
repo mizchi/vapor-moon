@@ -7,15 +7,15 @@ priv struct ToolingDocument {
 
 ///|
 fn ToolingDocument::new(source : String, filename : String) -> ToolingDocument {
-  { source, filename, chars: source.to_array() }
+  { source, filename, chars: source.to_array(), }
 }
 
 ///|
 fn ToolingDocument::position_to_offset(
   self : ToolingDocument,
-  line : Int,
-  character : Int,
-) -> Int {
+  line : Int32,
+  character : Int32,
+) -> Int32 {
   let chars = self.chars
   let mut cursor = 0
   let mut current_line = 0
@@ -44,7 +44,7 @@ fn ToolingDocument::position_to_offset(
 }
 
 ///|
-fn utf16_width(c : Char) -> Int {
+fn utf16_width(c : Char) -> Int32 {
   if c.to_int() > 0xFFFF {
     2
   } else {
@@ -55,7 +55,7 @@ fn utf16_width(c : Char) -> Int {
 ///|
 fn ToolingDocument::offset_to_position(
   self : ToolingDocument,
-  offset : Int,
+  offset : Int32,
 ) -> ToolingPosition {
   let chars = self.chars
   let limit = if offset < chars.length() { offset } else { chars.length() }
@@ -71,7 +71,7 @@ fn ToolingDocument::offset_to_position(
     }
     cursor += 1
   }
-  { line, character }
+  { line, character, }
 }
 
 ///|
@@ -93,13 +93,13 @@ fn ToolingDocument::location_from_span(
 pub fn full_document_range(source : String) -> ToolingRange {
   let document = ToolingDocument::new(source, "")
   {
-    start: { line: 0, character: 0 },
+    start: { line: 0, character: 0, },
     end_: document.offset_to_position(source.length()),
   }
 }
 
 ///|
-fn contains_offset(span : @compiler.SourceSpan, offset : Int) -> Bool {
+fn contains_offset(span : @compiler.SourceSpan, offset : Int32) -> Bool {
   offset >= span.start && offset < span.end
 }
 
@@ -141,7 +141,7 @@ fn ToolingDocument::span_text(
 ///|
 fn ToolingDocument::current_token_prefix(
   self : ToolingDocument,
-  offset : Int,
+  offset : Int32,
 ) -> String {
   let chars = self.chars
   let limit = if offset < chars.length() { offset } else { chars.length() }

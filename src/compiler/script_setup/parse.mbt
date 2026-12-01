@@ -9,7 +9,7 @@ fn ScriptSetupContractResolver::new(
   filename : String,
   contract_types : Array[ScriptSetupContractType],
 ) -> ScriptSetupContractResolver {
-  { filename, contract_types }
+  { filename, contract_types, }
 }
 
 ///|

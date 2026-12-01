@@ -46,6 +46,12 @@ pub fn json_object(entries : Array[(String, @js.Any)]) -> @js.Any {
 }
 
 ///|
+/// Copy MoonBit values into a plain JavaScript array.
+pub fn[T] json_array(values : Array[T]) -> @js.Any {
+  @js.any(FixedArray::from_array(values))
+}
+
+///|
 /// Read an object property while treating `undefined` as missing.
 pub fn get_prop(obj : @js.Any, key : String) -> @js.Any? {
   let value = obj._get(key)
@@ -67,7 +73,7 @@ pub fn string_prop(obj : @js.Any, key : String) -> String? {
 
 ///|
 /// Read an integer-like numeric property from an object.
-pub fn int_prop(obj : @js.Any, key : String) -> Int? {
+pub fn int_prop(obj : @js.Any, key : String) -> Int32? {
   match get_prop(obj, key) {
     Some(value) => int_value(value)
     None => None
@@ -113,7 +119,7 @@ pub fn string_value(value : @js.Any) -> String? {
 
 ///|
 /// Narrow a JS value to a number cast as `Int`.
-pub fn int_value(value : @js.Any) -> Int? {
+pub fn int_value(value : @js.Any) -> Int32? {
   if @js.typeof_(value) == "number" {
     Some(value.cast())
   } else {
@@ -145,7 +151,7 @@ pub fn object_value(value : @js.Any) -> @js.Any? {
 /// Narrow a JS value to an array.
 pub fn array_value(value : @js.Any) -> Array[@js.Any]? {
   if @js.is_array(value) {
-    Some(value.cast())
+    Some(Array::from_fixed_array(value.cast()))
   } else {
     None
   }

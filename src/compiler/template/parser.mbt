@@ -74,7 +74,7 @@ fn parse_for_binding(source : String) -> ForBinding raise CompilerError {
           )
         }
         ensure_valid_for_binding_name(left, source)
-        { value: left, index: None, source: right }
+        { value: left, index: None, source: right, }
       }
     }
     None =>
@@ -121,7 +121,7 @@ fn strip_for_comments(source : String) -> String {
 
 ///|
 /// Find the top-level `in` separator that splits the binding and source expressions.
-fn find_top_level_for_separator(source : String) -> (Int, Int)? {
+fn find_top_level_for_separator(source : String) -> (Int32, Int32)? {
   let chars = source.to_array()
   let mut cursor = 0
   let mut paren_depth = 0
@@ -166,8 +166,8 @@ fn find_top_level_for_separator(source : String) -> (Int, Int)? {
 fn try_parse_for_separator(
   source : String,
   chars : Array[Char],
-  start : Int,
-) -> Int? {
+  start : Int32,
+) -> Int32? {
   let keyword_start = skip_for_separator_gap(source, chars, start)
   if keyword_start == start ||
     !starts_with_for_local(source, keyword_start, "in") {
@@ -184,8 +184,8 @@ fn try_parse_for_separator(
 fn skip_for_separator_gap(
   source : String,
   chars : Array[Char],
-  start : Int,
-) -> Int {
+  start : Int32,
+) -> Int32 {
   let mut cursor = start
   while cursor < chars.length() {
     let current = chars[cursor]
@@ -310,7 +310,7 @@ fn has_top_level_for_binding_separator(
 ///|
 fn starts_with_for_local(
   source : String,
-  start : Int,
+  start : Int32,
   expected : String,
 ) -> Bool {
   if start + expected.length() > source.length() {
@@ -325,7 +325,7 @@ fn starts_with_for_local(
 }
 
 ///|
-fn skip_for_line_comment(chars : Array[Char], start : Int) -> Int {
+fn skip_for_line_comment(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start + 2
   while cursor < chars.length() {
     if chars[cursor] == '\n' {
@@ -337,7 +337,7 @@ fn skip_for_line_comment(chars : Array[Char], start : Int) -> Int {
 }
 
 ///|
-fn skip_for_block_comment(chars : Array[Char], start : Int) -> Int {
+fn skip_for_block_comment(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start + 2
   while cursor + 1 < chars.length() {
     if chars[cursor] == '*' && chars[cursor + 1] == '/' {
@@ -349,7 +349,7 @@ fn skip_for_block_comment(chars : Array[Char], start : Int) -> Int {
 }
 
 ///|
-fn skip_for_quoted(chars : Array[Char], start : Int, marker : Char) -> Int {
+fn skip_for_quoted(chars : Array[Char], start : Int32, marker : Char) -> Int32 {
   let mut cursor = start + 1
   while cursor < chars.length() {
     if chars[cursor] == '\\' {
@@ -365,7 +365,7 @@ fn skip_for_quoted(chars : Array[Char], start : Int, marker : Char) -> Int {
 }
 
 ///|
-fn starts_for_multiline_string_line(chars : Array[Char], start : Int) -> Bool {
+fn starts_for_multiline_string_line(chars : Array[Char], start : Int32) -> Bool {
   if !(start + 1 < chars.length() &&
     chars[start] == '#' &&
     chars[start + 1] == '|') {
@@ -387,7 +387,7 @@ fn starts_for_multiline_string_line(chars : Array[Char], start : Int) -> Bool {
 }
 
 ///|
-fn skip_for_multiline_string_line(chars : Array[Char], start : Int) -> Int {
+fn skip_for_multiline_string_line(chars : Array[Char], start : Int32) -> Int32 {
   let mut cursor = start + 2
   while cursor < chars.length() {
     if chars[cursor] == '\n' {
@@ -401,10 +401,10 @@ fn skip_for_multiline_string_line(chars : Array[Char], start : Int) -> Int {
 ///|
 fn update_for_binding_depths(
   current : Char,
-  paren_depth : Int,
-  bracket_depth : Int,
-  brace_depth : Int,
-) -> (Int, Int, Int) {
+  paren_depth : Int32,
+  bracket_depth : Int32,
+  brace_depth : Int32,
+) -> (Int32, Int32, Int32) {
   match current {
     '(' => (paren_depth + 1, bracket_depth, brace_depth)
     ')' =>
@@ -474,7 +474,7 @@ fn is_identifier_literal(source : String) -> Bool {
 }
 
 ///|
-fn is_identifier_charcode(c : Int) -> Bool {
+fn is_identifier_charcode(c : Int32) -> Bool {
   (c >= 'a'.to_int() && c <= 'z'.to_int()) ||
   (c >= 'A'.to_int() && c <= 'Z'.to_int()) ||
   (c >= '0'.to_int() && c <= '9'.to_int()) ||
@@ -490,7 +490,7 @@ priv struct TemplateTokenVisitor {
 
 ///|
 fn new_template_token_visitor() -> TemplateTokenVisitor {
-  { roots: [], stack: [] }
+  { roots: [], stack: [], }
 }
 
 ///|
@@ -507,11 +507,12 @@ fn finish_template_token_visitor(
 }
 
 ///|
+#derive(Eq, Show)
 struct ParsedTemplateTag {
   name : String
   attrs : Array[ParsedTemplateAttr]
   self_closing : Bool
-} derive(Eq, Show)
+}
 
 ///|
 priv struct TemplateFrame {
@@ -520,8 +521,9 @@ priv struct TemplateFrame {
 }
 
 ///|
+#derive(Eq, Show)
 pub struct ParsedTemplateAttr {
   name : String
   value : String
   has_value : Bool
-} derive(Eq, Show)
+}

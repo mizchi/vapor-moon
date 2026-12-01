@@ -1,9 +1,9 @@
 import {
   "ubugeeei/vapor_moon/src/runtime" @vm,
   "mizchi/luna/dom" @luna_dom,
-  "mizchi/luna/js/resource" @resource,
-  "mizchi/js/browser/dom" @js_dom,
-  "mizchi/js/core" @js,
+  "mizchi/luna/js/resource",
+  "mizchi/js_browser/dom" @js_dom,
+  "mizchi/js_core" @js,
 }
 
 supported_targets = "js"

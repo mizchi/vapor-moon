@@ -1,8 +1,8 @@
 ///|
 fn ScriptSetupSource::skip_inline_gap(
   self : ScriptSetupSource,
-  start : Int,
-) -> Int {
+  start : Int32,
+) -> Int32 {
   let mut cursor = start
   while cursor < self.chars.length() {
     let current = self.chars[cursor]
@@ -26,7 +26,7 @@ fn ScriptSetupSource::skip_inline_gap(
 ///|
 fn ScriptSetupSource::starts_with(
   self : ScriptSetupSource,
-  start : Int,
+  start : Int32,
   expected : String,
 ) -> Bool {
   if start + expected.length() > self.source.length() {
@@ -43,8 +43,8 @@ fn ScriptSetupSource::starts_with(
 ///|
 fn ScriptSetupSource::skip_line_comment(
   self : ScriptSetupSource,
-  start : Int,
-) -> Int {
+  start : Int32,
+) -> Int32 {
   let mut cursor = start + 2
   while cursor < self.chars.length() {
     if self.chars[cursor] == '\n' {
@@ -58,8 +58,8 @@ fn ScriptSetupSource::skip_line_comment(
 ///|
 fn ScriptSetupSource::skip_block_comment(
   self : ScriptSetupSource,
-  start : Int,
-) -> Int {
+  start : Int32,
+) -> Int32 {
   let mut cursor = start + 2
   while cursor + 1 < self.chars.length() {
     if self.chars[cursor] == '*' && self.chars[cursor + 1] == '/' {
@@ -73,9 +73,9 @@ fn ScriptSetupSource::skip_block_comment(
 ///|
 fn ScriptSetupSource::skip_quoted(
   self : ScriptSetupSource,
-  start : Int,
+  start : Int32,
   marker : Char,
-) -> Int {
+) -> Int32 {
   let mut cursor = start + 1
   while cursor < self.chars.length() {
     if self.chars[cursor] == '\\' {
@@ -93,7 +93,7 @@ fn ScriptSetupSource::skip_quoted(
 ///|
 fn ScriptSetupSource::starts_multiline_string_line(
   self : ScriptSetupSource,
-  start : Int,
+  start : Int32,
 ) -> Bool {
   if !(start + 1 < self.chars.length() &&
     self.chars[start] == '#' &&
@@ -118,8 +118,8 @@ fn ScriptSetupSource::starts_multiline_string_line(
 ///|
 fn ScriptSetupSource::skip_multiline_string_line(
   self : ScriptSetupSource,
-  start : Int,
-) -> Int {
+  start : Int32,
+) -> Int32 {
   let mut cursor = start + 2
   while cursor < self.chars.length() {
     if self.chars[cursor] == '\n' {
@@ -151,7 +151,7 @@ fn is_identifier_literal(source : String) -> Bool {
 }
 
 ///|
-fn is_identifier_charcode(c : Int) -> Bool {
+fn is_identifier_charcode(c : Int32) -> Bool {
   (c >= 'a'.to_int() && c <= 'z'.to_int()) ||
   (c >= 'A'.to_int() && c <= 'Z'.to_int()) ||
   (c >= '0'.to_int() && c <= '9'.to_int()) ||

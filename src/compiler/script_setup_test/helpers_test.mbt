@@ -1,7 +1,7 @@
 ///|
 fn compile(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> @compiler.CompileOutput raise @compiler.CompilerError {
   @support.compile(source, filename~)
 }
@@ -14,7 +14,7 @@ fn compile_error(source : String, filename : String) -> String {
 ///|
 fn parse_sfc(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> @compiler.SfcDocument raise @compiler.CompilerError {
   @support.parse_sfc(source, filename~)
 }

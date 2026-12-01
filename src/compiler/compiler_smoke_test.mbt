@@ -1,6 +1,6 @@
 ///|
 test "compiler root smoke test" {
-  let output = compile("<template><div>ok</div></template>") catch {
+  let output = @compiler.compile("<template><div>ok</div></template>") catch {
     _ => panic()
   }
   assert_true(output.client_code.length() > 0)

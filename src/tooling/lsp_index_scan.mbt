@@ -8,7 +8,7 @@ fn find_block_span(
       return block.span
     }
   }
-  { start: 0, end: 0 }
+  { start: 0, end: 0, }
 }
 
 ///|
@@ -26,7 +26,7 @@ fn ToolingDocument::find_block_content_span(
     }
     return self
       .find_substring_in_span(block.content, block.span)
-      .map(fn(start) { { start, end: start + block.content.length() } })
+      .map(fn(start) { { start, end: start + block.content.length(), } })
   }
   None
 }
@@ -38,7 +38,8 @@ fn ToolingDocument::find_binding_definition_span(
   binding : String,
 ) -> @compiler.SourceSpan? {
   match self.find_substring_in_span("let " + binding, search_span) {
-    Some(start) => Some({ start: start + 4, end: start + 4 + binding.length() })
+    Some(start) =>
+      Some({ start: start + 4, end: start + 4 + binding.length(), })
     None => self.find_token_in_span(binding, search_span, search_span.start)
   }
 }
@@ -50,11 +51,11 @@ fn ToolingDocument::find_field_definition_span(
   name : String,
 ) -> @compiler.SourceSpan? {
   match self.find_substring_in_span("\"" + name + "\"", search_span) {
-    Some(start) => Some({ start: start + 1, end: start + 1 + name.length() })
+    Some(start) => Some({ start: start + 1, end: start + 1 + name.length(), })
     None =>
       match self.find_substring_in_span("'" + name + "'", search_span) {
         Some(start) =>
-          Some({ start: start + 1, end: start + 1 + name.length() })
+          Some({ start: start + 1, end: start + 1 + name.length(), })
         None => self.find_token_in_span(name, search_span, search_span.start)
       }
   }
@@ -131,7 +132,7 @@ fn ToolingDocument::find_resolved_template_ref_member_refs(
 fn ToolingDocument::parse_resolved_template_ref_member_ref(
   self : ToolingDocument,
   search_span : @compiler.SourceSpan,
-  start : Int,
+  start : Int32,
 ) -> (String, @compiler.SourceSpan, @compiler.SourceSpan)? {
   let chars = self.chars
   let mut cursor = start + "resolve_template_ref".length()
@@ -177,14 +178,14 @@ fn ToolingDocument::parse_resolved_template_ref_member_ref(
   while cursor < search_span.end && is_identifier_char(chars[cursor]) {
     cursor += 1
   }
-  Some((binding_name, binding_span, { start: member_start, end: cursor }))
+  Some((binding_name, binding_span, { start: member_start, end: cursor, }))
 }
 
 ///|
 fn ToolingDocument::matching_open_paren_backward(
   self : ToolingDocument,
-  close_paren : Int,
-) -> Int? {
+  close_paren : Int32,
+) -> Int32? {
   let chars = self.chars
   let mut depth = 0
   let mut cursor = close_paren + 1
@@ -207,9 +208,9 @@ fn ToolingDocument::matching_open_paren_backward(
 ///|
 fn ToolingDocument::find_matching_paren_forward(
   self : ToolingDocument,
-  open_paren : Int,
-  limit : Int,
-) -> Int? {
+  open_paren : Int32,
+  limit : Int32,
+) -> Int32? {
   let chars = self.chars
   let mut depth = 0
   let mut cursor = open_paren
@@ -232,8 +233,8 @@ fn ToolingDocument::find_matching_paren_forward(
 ///|
 fn ToolingDocument::trim_span_whitespace(
   self : ToolingDocument,
-  start : Int,
-  end_ : Int,
+  start : Int32,
+  end_ : Int32,
 ) -> @compiler.SourceSpan? {
   let chars = self.chars
   let mut trimmed_start = start
@@ -249,7 +250,7 @@ fn ToolingDocument::trim_span_whitespace(
   if trimmed_start >= trimmed_end {
     None
   } else {
-    Some({ start: trimmed_start, end: trimmed_end })
+    Some({ start: trimmed_start, end: trimmed_end, })
   }
 }
 
@@ -292,7 +293,7 @@ fn ToolingDocument::member_span_after_binding(
   while cursor < chars.length() && is_identifier_char(chars[cursor]) {
     cursor += 1
   }
-  Some({ start, end: cursor })
+  Some({ start, end: cursor, })
 }
 
 ///|
@@ -386,7 +387,7 @@ fn ToolingDocument::find_substring_in_span(
   self : ToolingDocument,
   needle : String,
   span : @compiler.SourceSpan,
-) -> Int? {
+) -> Int32? {
   let source_chars = self.chars
   let needle_chars = needle.to_array()
   if needle_chars.length() == 0 || span.start >= source_chars.length() {
@@ -418,8 +419,8 @@ fn ToolingDocument::find_substring_in_span_from(
   self : ToolingDocument,
   needle : String,
   span : @compiler.SourceSpan,
-  start_offset : Int,
-) -> Int? {
+  start_offset : Int32,
+) -> Int32? {
   let source_chars = self.chars
   let needle_chars = needle.to_array()
   if needle_chars.length() == 0 || span.start >= source_chars.length() {
@@ -455,7 +456,7 @@ fn ToolingDocument::find_token_in_span(
   self : ToolingDocument,
   token : String,
   span : @compiler.SourceSpan,
-  start_offset : Int,
+  start_offset : Int32,
 ) -> @compiler.SourceSpan? {
   let chars = self.chars
   let token_chars = token.to_array()
@@ -480,7 +481,7 @@ fn ToolingDocument::find_token_in_span(
     let end_ = cursor + token_chars.length()
     let after_ok = end_ >= chars.length() || !is_identifier_char(chars[end_])
     if matched && before_ok && after_ok {
-      return Some({ start: cursor, end: end_ })
+      return Some({ start: cursor, end: end_, })
     }
     cursor += 1
   }
@@ -488,7 +489,7 @@ fn ToolingDocument::find_token_in_span(
 }
 
 ///|
-fn min_int(a : Int, b : Int) -> Int {
+fn min_int(a : Int32, b : Int32) -> Int32 {
   if a < b {
     a
   } else {

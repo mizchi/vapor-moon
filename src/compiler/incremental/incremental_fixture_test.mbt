@@ -112,7 +112,7 @@ fn fixture_no_style() -> String {
 
 ///|
 test "template change: css stays the same" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let f = "Tpl.mbtv"
   ic.set_source(f, fixture_full()) |> ignore
   let css1 = ic.get_css(f) catch { _ => panic() }
@@ -132,7 +132,7 @@ test "template change: css stays the same" {
 
 ///|
 test "style change: client and server code stay the same" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let f = "Style.mbtv"
   ic.set_source(f, fixture_full()) |> ignore
   let out1 = ic.compile(f) catch { _ => panic() }
@@ -153,7 +153,7 @@ test "style change: client and server code stay the same" {
 
 ///|
 test "script change: template nodes stay the same" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let f = "Script.mbtv"
   ic.set_source(f, fixture_full()) |> ignore
   let tpl1 = ic.get_template(f) catch { _ => panic() }
@@ -172,7 +172,7 @@ test "script change: template nodes stay the same" {
 
 ///|
 test "whitespace-only change: source differs but output matches" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let f = "Ws.mbtv"
   ic.set_source(f, fixture_full()) |> ignore
   let out1 = ic.compile(f) catch { _ => panic() }
@@ -188,7 +188,7 @@ test "whitespace-only change: source differs but output matches" {
 
 ///|
 test "error then fix: recovers and compiles successfully" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let f = "Recover.mbtv"
   // set broken source
   ic.set_source(f, fixture_broken()) |> ignore
@@ -226,7 +226,7 @@ test "compile_from_parts matches compile for all fixtures" {
 
 ///|
 test "get_css works without calling compile" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let f = "CssOnly.mbtv"
   ic.set_source(f, fixture_full()) |> ignore
   // call get_css without ever calling compile
@@ -237,7 +237,7 @@ test "get_css works without calling compile" {
 
 ///|
 test "get_template works without calling compile" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let f = "TplOnly.mbtv"
   ic.set_source(f, fixture_full()) |> ignore
   let nodes = ic.get_template(f) catch { _ => panic() }
@@ -246,7 +246,7 @@ test "get_template works without calling compile" {
 
 ///|
 test "get_sfc works without calling compile" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let f = "SfcOnly.mbtv"
   ic.set_source(f, fixture_full()) |> ignore
   let doc = ic.get_sfc(f) catch { _ => panic() }
@@ -259,7 +259,7 @@ test "get_sfc works without calling compile" {
 
 ///|
 test "no style block: get_css returns empty string" {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let f = "NoStyle.mbtv"
   ic.set_source(f, fixture_no_style()) |> ignore
   let css = ic.get_css(f) catch { _ => panic() }

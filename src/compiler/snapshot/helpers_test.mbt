@@ -6,7 +6,7 @@ fn assert_snapshot(actual : String, expected : String) -> Unit raise {
 ///|
 fn compile(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> @compiler.CompileOutput raise @compiler.CompilerError {
   @support.compile(source, filename~)
 }

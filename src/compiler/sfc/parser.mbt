@@ -4,7 +4,8 @@
 ///|
 pub fn parse_sfc(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
+  recover_script_setup~ : Bool = false,
 ) -> SfcDocument raise CompilerError {
   let blocks = parse_blocks(source, filename)
   let mut template : String? = None
@@ -59,7 +60,11 @@ pub fn parse_sfc(
               "duplicate \{block_tag_display(block)} block in \{filename}",
             )
           None => {
-            let info = analyze_script_setup(block.content, filename)
+            let info = analyze_script_setup(
+              block.content,
+              filename,
+              recover_parse_errors=recover_script_setup,
+            )
             generics = parse_script_setup_generics(block.attrs, filename)
             script_setup = Some(info.source)
             script_setup_transformed = Some(info.transformed)

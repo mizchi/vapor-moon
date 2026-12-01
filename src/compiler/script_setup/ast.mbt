@@ -36,7 +36,7 @@ priv enum ScriptSetupExpression {
 priv struct ScriptSetupMacro {
   name : String
   args : String
-  arg_count : Int
+  arg_count : Int32
   prop_defaults : Array[PropDefault]?
   static_string_arg : String?
 }
@@ -74,10 +74,10 @@ fn ScriptSetupSource::type_annotation_from_ast(
         Name(constr_id~, ..) => {
           let source_text = self.slice_location(type_.loc()).trim().to_string()
           match constr_id.id {
-            Ident(name~) => Some({ name, source: source_text, is_local: true })
+            Ident(name~) => Some({ name, source: source_text, is_local: true, })
             Dot(pkg~, id~) => {
               ignore(pkg)
-              Some({ name: id, source: source_text, is_local: false })
+              Some({ name: id, source: source_text, is_local: false, })
             }
           }
         }
@@ -105,7 +105,7 @@ fn ScriptSetupSource::parse_macro(
 ) -> ScriptSetupMacro? raise CompilerError {
   let expr = unwrap_group_expr(expr)
   match expr {
-    Apply(func~, args~, loc~, ..) =>
+    Apply(func~, args~, loc~) =>
       match macro_name_from_expr(func) {
         Some(name) => {
           let canonical_name = canonical_macro_name(name)
@@ -167,7 +167,7 @@ fn canonical_macro_name(name : String) -> String {
 ///|
 fn validate_runtime_helper_macro(
   name : String,
-  arg_count : Int,
+  arg_count : Int32,
   filename : String,
 ) -> Unit raise CompilerError {
   match name {

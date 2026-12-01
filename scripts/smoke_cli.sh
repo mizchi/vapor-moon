@@ -47,10 +47,10 @@ for flag in --help -h help; do
   grep -q "^COMMANDS:" "$OUT"
 done
 
-# --version / -V exit 0 and print the package version that matches moon.mod.json.
-expected_version="$(grep -m1 '"version"' "$ROOT/moon.mod.json" | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
+# --version / -V exit 0 and print the package version that matches moon.mod.
+expected_version="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/p' "$ROOT/moon.mod")"
 if [ -z "$expected_version" ]; then
-  echo "could not read version from moon.mod.json"
+  echo "could not read version from moon.mod"
   exit 1
 fi
 for flag in --version -V; do

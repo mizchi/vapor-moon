@@ -9,7 +9,7 @@ pub fn assert_snapshot(actual : String, expected : String) -> Unit raise {
 ///|
 pub fn compile(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> @compiler.CompileOutput raise @compiler.CompilerError {
   @compiler.compile(source, filename~)
 }
@@ -17,7 +17,7 @@ pub fn compile(
 ///|
 pub fn parse_sfc(
   source : String,
-  filename? : String = "Component.mbtv",
+  filename~ : String = "Component.mbtv",
 ) -> @compiler.SfcDocument raise @compiler.CompilerError {
   @compiler.parse_sfc(source, filename~)
 }

@@ -69,7 +69,7 @@ fn parse_model_attr(
       )
     }
   }
-  Some({ argument, expression: attr.value, modifiers })
+  Some({ argument, expression: attr.value, modifiers, })
 }
 
 ///|

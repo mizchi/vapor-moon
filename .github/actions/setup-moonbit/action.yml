@@ -9,7 +9,7 @@ inputs:
   expected-version:
     description: Expected `moon version` CLI version. Leave empty to skip the version guard.
     required: false
-    default: "0.1.20260512"
+    default: "0.1.20261126"
   archive-sha256:
     description: Expected SHA-256 for the MoonBit toolchain archive. Leave empty to skip archive checksum verification.
     required: false
@@ -146,7 +146,7 @@ runs:
 
     - name: Verify MoonBit manifest unchanged
       shell: bash
-      run: git diff --exit-code -- moon.mod.json moon.pkg
+      run: git diff --exit-code -- moon.mod moon.pkg
 
     - name: Patch Mooncakes
       if: ${{ inputs.patch-mooncakes == 'true' }}

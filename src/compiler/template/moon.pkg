@@ -1,5 +1,5 @@
 import {
-  "ubugeeei/vapor_moon/src/compiler/common" @common,
+  "ubugeeei/vapor_moon/src/compiler/common",
 }
 
 supported_targets = "all"

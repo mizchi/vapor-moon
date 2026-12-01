@@ -91,7 +91,7 @@ test "bench/direct/composable" (b : @bench.T) {
 
 ///|
 test "bench/incremental/basic" (b : @bench.T) {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let source = bench_source_basic()
   ic.set_source("Bench.mbtv", source) |> ignore
   // warm up: first compile populates cache
@@ -105,7 +105,7 @@ test "bench/incremental/basic" (b : @bench.T) {
 
 ///|
 test "bench/incremental/composable" (b : @bench.T) {
-  let ic = IncrementalCompiler::new()
+  let ic = @incremental.IncrementalCompiler::new()
   let source = bench_source_composable()
   ic.set_source("Bench.mbtv", source) |> ignore
   let _ = ic.compile("Bench.mbtv") catch { _ => panic() }

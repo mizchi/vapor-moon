@@ -38,7 +38,7 @@ fn invalid_props_source() -> String {
 }
 
 ///|
-fn find_offset(source : String, needle : String) -> Int {
+fn find_offset(source : String, needle : String) -> Int32 {
   let chars = source.to_array()
   let pattern = needle.to_array()
   let last = chars.length() - pattern.length()
@@ -60,7 +60,7 @@ fn find_offset(source : String, needle : String) -> Int {
 }
 
 ///|
-fn line_character_at(source : String, needle : String) -> (Int, Int) {
+fn line_character_at(source : String, needle : String) -> (Int32, Int32) {
   let start = find_offset(source, needle)
   let chars = source.to_array()
   let mut line = 0
@@ -80,16 +80,16 @@ fn line_character_at(source : String, needle : String) -> (Int, Int) {
 
 ///|
 fn open_request(uri : String, text : String) -> String {
-  stringify_json(
-    json_object([
+  @lsp.stringify_json(
+    @lsp.json_object([
       ("jsonrpc", @js.any("2.0")),
       ("method", @js.any("textDocument/didOpen")),
       (
         "params",
-        json_object([
+        @lsp.json_object([
           (
             "textDocument",
-            json_object([("uri", @js.any(uri)), ("text", @js.any(text))]),
+            @lsp.json_object([("uri", @js.any(uri)), ("text", @js.any(text))]),
           ),
         ]),
       ),
@@ -99,15 +99,18 @@ fn open_request(uri : String, text : String) -> String {
 
 ///|
 fn change_request(uri : String, text : String) -> String {
-  stringify_json(
-    json_object([
+  @lsp.stringify_json(
+    @lsp.json_object([
       ("jsonrpc", @js.any("2.0")),
       ("method", @js.any("textDocument/didChange")),
       (
         "params",
-        json_object([
-          ("textDocument", json_object([("uri", @js.any(uri))])),
-          ("contentChanges", @js.any([json_object([("text", @js.any(text))])])),
+        @lsp.json_object([
+          ("textDocument", @lsp.json_object([("uri", @js.any(uri))])),
+          (
+            "contentChanges",
+            @lsp.json_array([@lsp.json_object([("text", @js.any(text))])]),
+          ),
         ]),
       ),
     ]),
@@ -116,13 +119,15 @@ fn change_request(uri : String, text : String) -> String {
 
 ///|
 fn close_request(uri : String) -> String {
-  stringify_json(
-    json_object([
+  @lsp.stringify_json(
+    @lsp.json_object([
       ("jsonrpc", @js.any("2.0")),
       ("method", @js.any("textDocument/didClose")),
       (
         "params",
-        json_object([("textDocument", json_object([("uri", @js.any(uri))]))]),
+        @lsp.json_object([
+          ("textDocument", @lsp.json_object([("uri", @js.any(uri))])),
+        ]),
       ),
     ]),
   )
@@ -130,26 +135,26 @@ fn close_request(uri : String) -> String {
 
 ///|
 fn position_request(
-  id : Int,
+  id : Int32,
   method_name : String,
-  line : Int,
-  character : Int,
+  line : Int32,
+  character : Int32,
 ) -> String {
-  stringify_json(
-    json_object([
+  @lsp.stringify_json(
+    @lsp.json_object([
       ("jsonrpc", @js.any("2.0")),
       ("id", @js.any(id)),
       ("method", @js.any(method_name)),
       (
         "params",
-        json_object([
+        @lsp.json_object([
           (
             "textDocument",
-            json_object([("uri", @js.any("file:///Component.mbtv"))]),
+            @lsp.json_object([("uri", @js.any("file:///Component.mbtv"))]),
           ),
           (
             "position",
-            json_object([
+            @lsp.json_object([
               ("line", @js.any(line)),
               ("character", @js.any(character)),
             ]),
@@ -162,33 +167,35 @@ fn position_request(
 
 ///|
 fn references_request(
-  id : Int,
-  line : Int,
-  character : Int,
+  id : Int32,
+  line : Int32,
+  character : Int32,
   include_declaration : Bool,
 ) -> String {
-  stringify_json(
-    json_object([
+  @lsp.stringify_json(
+    @lsp.json_object([
       ("jsonrpc", @js.any("2.0")),
       ("id", @js.any(id)),
       ("method", @js.any("textDocument/references")),
       (
         "params",
-        json_object([
+        @lsp.json_object([
           (
             "textDocument",
-            json_object([("uri", @js.any("file:///Component.mbtv"))]),
+            @lsp.json_object([("uri", @js.any("file:///Component.mbtv"))]),
           ),
           (
             "position",
-            json_object([
+            @lsp.json_object([
               ("line", @js.any(line)),
               ("character", @js.any(character)),
             ]),
           ),
           (
             "context",
-            json_object([("includeDeclaration", @js.any(include_declaration))]),
+            @lsp.json_object([
+              ("includeDeclaration", @js.any(include_declaration)),
+            ]),
           ),
         ]),
       ),
@@ -197,22 +204,22 @@ fn references_request(
 }
 
 ///|
-fn formatting_request(id : Int) -> String {
-  stringify_json(
-    json_object([
+fn formatting_request(id : Int32) -> String {
+  @lsp.stringify_json(
+    @lsp.json_object([
       ("jsonrpc", @js.any("2.0")),
       ("id", @js.any(id)),
       ("method", @js.any("textDocument/formatting")),
       (
         "params",
-        json_object([
+        @lsp.json_object([
           (
             "textDocument",
-            json_object([("uri", @js.any("file:///Component.mbtv"))]),
+            @lsp.json_object([("uri", @js.any("file:///Component.mbtv"))]),
           ),
           (
             "options",
-            json_object([
+            @lsp.json_object([
               ("tabSize", @js.any(2)),
               ("insertSpaces", @js.any(true)),
             ]),
@@ -235,8 +242,8 @@ fn unformatted_source() -> String {
 
 ///|
 test "initialize advertises hover definition completion references and formatting" {
-  let state = ServerState::new()
-  let result = handle_message(
+  let state = @lsp.ServerState::new()
+  let result = @lsp.handle_message(
     state, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}",
   )
 
@@ -262,36 +269,36 @@ test "initialize advertises hover definition completion references and formattin
 
 ///|
 test "prepareRename, rename, and codeAction return graceful empty responses" {
-  let state = ServerState::new()
+  let state = @lsp.ServerState::new()
   let no_diagnostics : Array[@js.Any] = []
   ignore(
-    handle_message(
+    @lsp.handle_message(
       state,
       open_request("file:///Component.mbtv", component_source()),
     ),
   )
-  let prepare = handle_message(
+  let prepare = @lsp.handle_message(
     state,
     position_request(10, "textDocument/prepareRename", 0, 0),
   )
   assert_true(prepare.messages[0].contains("\"result\":null"))
-  let rename = handle_message(
+  let rename = @lsp.handle_message(
     state,
-    stringify_json(
-      json_object([
+    @lsp.stringify_json(
+      @lsp.json_object([
         ("jsonrpc", @js.any("2.0")),
         ("id", @js.any(11)),
         ("method", @js.any("textDocument/rename")),
         (
           "params",
-          json_object([
+          @lsp.json_object([
             (
               "textDocument",
-              json_object([("uri", @js.any("file:///Component.mbtv"))]),
+              @lsp.json_object([("uri", @js.any("file:///Component.mbtv"))]),
             ),
             (
               "position",
-              json_object([("line", @js.any(0)), ("character", @js.any(0))]),
+              @lsp.json_object([("line", @js.any(0)), ("character", @js.any(0))]),
             ),
             ("newName", @js.any("renamed")),
           ]),
@@ -300,34 +307,45 @@ test "prepareRename, rename, and codeAction return graceful empty responses" {
     ),
   )
   assert_true(rename.messages[0].contains("\"changes\":{}"))
-  let code_action = handle_message(
+  let code_action = @lsp.handle_message(
     state,
-    stringify_json(
-      json_object([
+    @lsp.stringify_json(
+      @lsp.json_object([
         ("jsonrpc", @js.any("2.0")),
         ("id", @js.any(12)),
         ("method", @js.any("textDocument/codeAction")),
         (
           "params",
-          json_object([
+          @lsp.json_object([
             (
               "textDocument",
-              json_object([("uri", @js.any("file:///Component.mbtv"))]),
+              @lsp.json_object([("uri", @js.any("file:///Component.mbtv"))]),
             ),
             (
               "range",
-              json_object([
+              @lsp.json_object([
                 (
                   "start",
-                  json_object([("line", @js.any(0)), ("character", @js.any(0))]),
+                  @lsp.json_object([
+                    ("line", @js.any(0)),
+                    ("character", @js.any(0)),
+                  ]),
                 ),
                 (
                   "end",
-                  json_object([("line", @js.any(0)), ("character", @js.any(0))]),
+                  @lsp.json_object([
+                    ("line", @js.any(0)),
+                    ("character", @js.any(0)),
+                  ]),
                 ),
               ]),
             ),
-            ("context", json_object([("diagnostics", @js.any(no_diagnostics))])),
+            (
+              "context",
+              @lsp.json_object([
+                ("diagnostics", @lsp.json_array(no_diagnostics)),
+              ]),
+            ),
           ]),
         ),
       ]),
@@ -338,9 +356,9 @@ test "prepareRename, rename, and codeAction return graceful empty responses" {
 
 ///|
 test "didOpen publishes diagnostics for unknown props members" {
-  let state = ServerState::new()
+  let state = @lsp.ServerState::new()
   let request = open_request("file:///Component.mbtv", invalid_props_source())
-  let result = handle_message(state, request)
+  let result = @lsp.handle_message(state, request)
 
   assert_eq(result.exit_code, None)
   assert_true(result.messages[0].contains("publishDiagnostics"))
@@ -349,39 +367,42 @@ test "didOpen publishes diagnostics for unknown props members" {
 
 ///|
 test "didChange replaces cached text and didClose clears diagnostics" {
-  let state = ServerState::new()
+  let state = @lsp.ServerState::new()
   ignore(
-    handle_message(
+    @lsp.handle_message(
       state,
       open_request("file:///Component.mbtv", invalid_props_source()),
     ),
   )
 
-  let changed = handle_message(
+  let changed = @lsp.handle_message(
     state,
     change_request("file:///Component.mbtv", component_source()),
   )
   assert_true(changed.messages[0].contains("\"diagnostics\":[]"))
 
-  let closed = handle_message(state, close_request("file:///Component.mbtv"))
+  let closed = @lsp.handle_message(
+    state,
+    close_request("file:///Component.mbtv"),
+  )
   assert_true(closed.messages[0].contains("\"diagnostics\":[]"))
 }
 
 ///|
 test "hover definition and completion use opened documents" {
-  let state = ServerState::new()
+  let state = @lsp.ServerState::new()
   let source = component_source()
   let did_open = open_request("file:///Component.mbtv", source)
-  ignore(handle_message(state, did_open))
+  ignore(@lsp.handle_message(state, did_open))
 
   let (member_line, member_character) = line_character_at(
     source, "title }}</h1>",
   )
-  let hover = handle_message(
+  let hover = @lsp.handle_message(
     state,
     position_request(2, "textDocument/hover", member_line, member_character),
   )
-  let definition = handle_message(
+  let definition = @lsp.handle_message(
     state,
     position_request(
       3, "textDocument/definition", member_line, member_character,
@@ -391,7 +412,7 @@ test "hover definition and completion use opened documents" {
   let (complete_line, complete_character) = line_character_at(
     source, "props.title",
   )
-  let completion = handle_message(
+  let completion = @lsp.handle_message(
     state,
     position_request(
       4,
@@ -410,19 +431,19 @@ test "hover definition and completion use opened documents" {
 
 ///|
 test "position requests reject negative line and character" {
-  let state = ServerState::new()
+  let state = @lsp.ServerState::new()
   ignore(
-    handle_message(
+    @lsp.handle_message(
       state,
       open_request("file:///Component.mbtv", component_source()),
     ),
   )
 
-  let negative_line = handle_message(
+  let negative_line = @lsp.handle_message(
     state,
     position_request(8, "textDocument/hover", -1, 0),
   )
-  let negative_character = handle_message(
+  let negative_character = @lsp.handle_message(
     state,
     position_request(9, "textDocument/definition", 0, -1),
   )
@@ -433,7 +454,7 @@ test "position requests reject negative line and character" {
 
 ///|
 test "server completion returns defineExpose members" {
-  let state = ServerState::new()
+  let state = @lsp.ServerState::new()
   let source =
     #|<script setup>
     #|struct Expose {
@@ -446,10 +467,10 @@ test "server completion returns defineExpose members" {
     #|
     #|<template><div /></template>
   let did_open = open_request("file:///Component.mbtv", source)
-  ignore(handle_message(state, did_open))
+  ignore(@lsp.handle_message(state, did_open))
 
   let (line, character) = line_character_at(source, "expose.")
-  let completion = handle_message(
+  let completion = @lsp.handle_message(
     state,
     position_request(5, "textDocument/completion", line, character + 7),
   )
@@ -459,16 +480,16 @@ test "server completion returns defineExpose members" {
 
 ///|
 test "completion returns template event candidates" {
-  let state = ServerState::new()
+  let state = @lsp.ServerState::new()
   let source =
     #|<template>
     #|  <button @></button>
     #|</template>
   let did_open = open_request("file:///Component.mbtv", source)
-  ignore(handle_message(state, did_open))
+  ignore(@lsp.handle_message(state, did_open))
 
   let (line, character) = line_character_at(source, "@></button>")
-  let completion = handle_message(
+  let completion = @lsp.handle_message(
     state,
     position_request(5, "textDocument/completion", line, character + 1),
   )
@@ -478,15 +499,17 @@ test "completion returns template event candidates" {
 
 ///|
 test "server references return declaration and usage locations" {
-  let state = ServerState::new()
+  let state = @lsp.ServerState::new()
   let source = component_source()
-  ignore(handle_message(state, open_request("file:///Component.mbtv", source)))
+  ignore(
+    @lsp.handle_message(state, open_request("file:///Component.mbtv", source)),
+  )
 
   let (member_line, member_character) = line_character_at(
     source, "title }}</h1>",
   )
   let (definition_line, _) = line_character_at(source, "title : String")
-  let references = handle_message(
+  let references = @lsp.handle_message(
     state,
     references_request(6, member_line, member_character, true),
   )
@@ -501,11 +524,13 @@ test "server references return declaration and usage locations" {
 
 ///|
 test "server formatting returns one full-document edit" {
-  let state = ServerState::new()
+  let state = @lsp.ServerState::new()
   let source = unformatted_source()
-  ignore(handle_message(state, open_request("file:///Component.mbtv", source)))
+  ignore(
+    @lsp.handle_message(state, open_request("file:///Component.mbtv", source)),
+  )
 
-  let formatting = handle_message(state, formatting_request(7))
+  let formatting = @lsp.handle_message(state, formatting_request(7))
 
   assert_true(formatting.messages[0].contains("\"newText\":\"<script setup>"))
   assert_true(formatting.messages[0].contains("\\n\\n<template>\\n  <div>"))
