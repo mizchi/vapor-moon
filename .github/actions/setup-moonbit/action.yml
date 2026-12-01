@@ -142,7 +142,7 @@ runs:
 
     - name: Resolve MoonBit dependencies
       shell: bash
-      run: moon tree
+      run: moon check --dry-run --no-mbti
 
     - name: Verify MoonBit manifest unchanged
       shell: bash
