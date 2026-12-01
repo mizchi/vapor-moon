@@ -9,6 +9,11 @@ backwards compatible.
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-02
+
+### Changed
+- Updated the mizchi fork for MoonBit 1.0 RC1, including parser traversal and the JavaScript editor and DOM bindings.
+
 ### Added
 - `vapor-moon check <file> [more...]` subcommand — pass/fail gate for
   CI and pre-commit hooks. Silent on success, exits 1 with

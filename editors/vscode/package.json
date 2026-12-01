@@ -2,7 +2,7 @@
   "name": "vapor-moon",
   "displayName": "Vapor Moon",
   "description": "Language support and LSP client for Vapor Moon .mbtv components.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "ubugeeei",
   "license": "MIT",
   "author": {
